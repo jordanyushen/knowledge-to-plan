@@ -1,0 +1,7 @@
+{
+  "strict": true,
+  "expected_codes": [
+    "quote_not_in_source",
+    "claim_number_not_in_quote"
+  ]
+}

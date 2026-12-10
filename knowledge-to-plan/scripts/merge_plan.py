@@ -37,12 +37,14 @@ def _plan_hash(plan):
     return hashlib.sha256(raw).hexdigest()
 
 
-def merge_plan(workspace, expected_days, expected_daily_minutes):
+def merge_plan(workspace, expected_days, expected_daily_minutes, schema_version=None, max_batch=5):
     """Return (plan, audit report); never edit the workspace or infer constraints."""
     if type(expected_days) is not int or expected_days <= 0:
         raise ValueError('必须独立传入正整数学习天数，不从课程推断')
     if type(expected_daily_minutes) is not int or not 1 <= expected_daily_minutes <= 1440:
         raise ValueError('必须独立传入1至1440的每日分钟数，不从课程推断')
+    if type(max_batch) is not int or not 1 <= max_batch <= 5:
+        raise ValueError('max_batch 必须为1至5的整数')
     workspace = Path(workspace).resolve()
     inputs = []
 
@@ -73,8 +75,8 @@ def merge_plan(workspace, expected_days, expected_daily_minutes):
         if not path.is_file() or not match:
             raise ValueError('lessons中存在非约定文件：' + path.name + '；使用NNN-NNN.json课次分片')
         start, end = map(int, match.groups())
-        if start < 1 or end < start or end - start + 1 > 5:
-            raise ValueError(path.name + '必须包含连续1至5课的有效课次范围')
+        if start < 1 or end < start or end - start + 1 > max_batch:
+            raise ValueError(path.name + f'必须包含连续1至{max_batch}课的有效课次范围')
         if path.name != f'{start:03d}-{end:03d}.json':
             raise ValueError(path.name + '课次范围必须使用至少三位的规范编号')
         batches.append((start, end, path.name))
@@ -96,7 +98,12 @@ def merge_plan(workspace, expected_days, expected_daily_minutes):
         lessons.extend(batch)
         expected_start = end + 1
 
-    plan = {'schema_version': 1, 'course': course, 'sources': sources, 'lessons': lessons}
+    detected_v2 = any(
+        isinstance(q, dict) and ('answer' in q or 'distractors' in q)
+        for lesson in lessons for q in (lesson.get('questions') or [])
+    )
+    resolved_version = schema_version if schema_version in (1, 2) else (2 if detected_v2 else 1)
+    plan = {'schema_version': resolved_version, 'course': course, 'sources': sources, 'lessons': lessons}
     issues = validate_plan(plan, expected_days, expected_daily_minutes)
     if issues:
         raise ValueError('合并后的完整课程校验失败：\n' + '\n'.join(issues))
@@ -106,7 +113,7 @@ def merge_plan(workspace, expected_days, expected_daily_minutes):
         if (workspace / name).exists():
             read(name)
     report = {
-        'merged': True, 'schema_version': 1,
+        'merged': True, 'schema_version': resolved_version,
         'days': course['days'], 'daily_minutes': course['daily_minutes'],
         'batches': len(batches), 'inputs': inputs,
         'plan_sha256': _plan_hash(plan),
@@ -127,10 +134,13 @@ def main():
     parser.add_argument('--report', type=Path, help='可选：输入指纹与合并状态JSON')
     parser.add_argument('--expected-days', required=True, type=int, help='独立传入用户已约定的学习天数')
     parser.add_argument('--expected-daily-minutes', required=True, type=int, help='独立传入用户已约定的每日分钟')
+    parser.add_argument('--schema-version', type=int, choices=[1, 2], help='显式指定合并后的 schema_version')
+    parser.add_argument('--max-batch', type=int, default=5, help='每个分片最多包含课数（默认5，推荐3）')
     parser.add_argument('--overwrite', action='store_true', help='检查过目标后替换已有的合并产物')
     args = parser.parse_args()
     try:
-        plan, report = merge_plan(args.workspace, args.expected_days, args.expected_daily_minutes)
+        plan, report = merge_plan(args.workspace, args.expected_days, args.expected_daily_minutes,
+                                  schema_version=args.schema_version, max_batch=args.max_batch)
         outputs = [args.output.resolve()] + ([args.report.resolve()] if args.report else [])
         if len(set(outputs)) != len(outputs):
             raise ValueError('课程输出与报告必须使用不同路径')

@@ -1,0 +1,7 @@
+{
+  "strict": true,
+  "expected_codes": [
+    "implausible_distractor",
+    "hype_wording"
+  ]
+}

@@ -10,7 +10,8 @@
   // A canonical content fingerprint changes whenever any part of a question changes.
   const fingerprint = q => JSON.stringify([q.prompt, q.options, q.correct_index, q.explanations]);
   const questionMap = new Map(lessons.flatMap(l => l.questions.map(q => [qkey(l, q), { l, q }])));
-  let state = { schema_version: 1, course_id: course.id, answers: {}, notes: {}, checkins: {}, quarantined: [], lastDay: lessons[0]?.day, view: 'dashboard', cursors: {} };
+  const poolMap = new Map(lessons.flatMap(l => (Array.isArray(l.practice_pool) ? l.practice_pool : []).map(q => [qkey(l, q), { l, q }])));
+  let state = { schema_version: 1, course_id: course.id, answers: {}, pool_answers: {}, review_answers: {}, notes: {}, checkins: {}, quarantined: [], lastDay: lessons[0]?.day, view: 'dashboard', cursors: {} };
   let lesson, view = 'dashboard', storageAvailable = true, dashboardDate;
   let lastRenderedView, enteringView = false, lastProgress, selectedDate, pendingCelebration = false;
   const motionAllowed = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -83,6 +84,17 @@
         state.answers[id] = { ...winner, attempts: [...unique.values()].sort((a, b) => a.at - b.at) };
       } else state.answers[id] = incoming;
       accepted++;
+    }
+    for (const extraKey of ['pool_answers', 'review_answers']) {
+      if (payload[extraKey] && typeof payload[extraKey] === 'object') {
+        for (const [id, raw] of Object.entries(payload[extraKey])) {
+          const item = extraKey === 'pool_answers' ? poolMap.get(id) : questionMap.get(id);
+          const sanitized = item && sanitizeAnswer(raw, item.q);
+          if (!sanitized || !sanitized.answer) continue;
+          const prev = state[extraKey][id];
+          if (!prev || sanitized.answer.updated_at >= prev.updated_at) state[extraKey][id] = sanitized.answer;
+        }
+      }
     }
     for (const l of lessons) {
       const id = nkey(l), note = payload.notes?.[id];
@@ -308,6 +320,80 @@
     scroll.scrollLeft = scroll.scrollWidth;
     if (pendingCelebration) { celebrateCheckin(checkin); pendingCelebration = false; }
     content.append(make('p', 'dashboard-note', '记录保存在当前浏览器，可导出备份并在其他设备导入。不同设备与副本之间需要手动同步。'));
+    const reviewItems = pickDailyReviews();
+    if (reviewItems.length) renderDailyReviewPanel(content, reviewItems);
+  }
+  function pickDailyReviews() {
+    const picked = [], seen = new Set();
+    const targetLesson = lessons.find(l => l.day === state.lastDay && !complete(l)) || lessons.find(l => !complete(l)) || lessons[lessons.length - 1];
+    const pull = targetLesson?.review_pull;
+    const wrongPool = [...questionMap.values()].filter(({ l, q }) => wrongHistory(l, q).length > 0);
+    const addItem = item => {
+      const id = qkey(item.l, item.q);
+      if (seen.has(id)) return false;
+      seen.add(id); picked.push(item); return true;
+    };
+    if (pull && Array.isArray(pull.from)) {
+      const limit = Number.isInteger(pull.count) && pull.count > 0 ? pull.count : 3;
+      const candidateLessons = pull.from.map(offset => lessons.find(l => l.day === targetLesson.day + offset)).filter(Boolean);
+      const candidates = candidateLessons.flatMap(l => l.questions.map(q => ({ l, q })));
+      if (pull.prefer !== 'all') {
+        candidates.sort((a, b) => {
+          const aw = wrongHistory(a.l, a.q).length > 0 ? 0 : 1;
+          const bw = wrongHistory(b.l, b.q).length > 0 ? 0 : 1;
+          return aw - bw;
+        });
+      }
+      for (const item of candidates) { if (picked.length >= limit) break; addItem(item); }
+    }
+    for (const item of wrongPool) { if (picked.length >= 3) break; addItem(item); }
+    return picked;
+  }
+  function renderStandaloneQuestionCard(container, l, q, storeName, badgeText) {
+    const id = qkey(l, q), saved = state[storeName][id], cardEl = make('section', 'pool-card');
+    const title = make('p', 'quiz-counter', `第 ${l.day} 课 · ${q.prompt}`);
+    if (badgeText) { const tag = make('span', 'tag-optional', badgeText); title.append(tag); }
+    cardEl.append(title);
+    const opts = make('div', 'options');
+    let chosen = Number.isInteger(saved?.selected) ? saved.selected : null;
+    q.options.forEach((optText, i) => {
+      const label = make('label', 'option'), radio = make('input');
+      radio.type = 'radio'; radio.name = `${storeName}-${l.id}-${q.id}`; radio.value = String(i);
+      radio.checked = chosen === i; radio.disabled = !!saved?.submitted;
+      radio.addEventListener('change', () => {
+        chosen = i;
+        state[storeName][id] = { fingerprint: fingerprint(q), selected: i, submitted: false, updated_at: Date.now(), attempts: saved?.attempts || [] };
+        save(); submitBtn.disabled = false;
+      });
+      label.append(radio, make('span', '', optText)); opts.append(label);
+    });
+    cardEl.append(opts);
+    if (saved?.submitted) {
+      const ok = saved.selected === q.correct_index;
+      const fb = make('div', 'feedback' + (ok ? '' : ' incorrect'));
+      fb.append(make('strong', '', ok ? '复习回忆正确。' : '还没完全对上，看看原因再记一次。'));
+      q.options.forEach((opt, i) => fb.append(make('p', 'explanation-item', `${i === q.correct_index ? '✓ 正确选项' : '○ 其他选项'}${i === saved.selected ? ' · 你的选择' : ''}\n${opt}\n${q.explanations[i]}`)));
+      cardEl.append(fb);
+    }
+    const actions = make('div', 'actions');
+    const submitBtn = button('提交查看解析', 'secondary', () => {
+      const sel = state[storeName][id]?.selected ?? chosen;
+      if (!Number.isInteger(sel)) return;
+      const now = Date.now(), prev = state[storeName][id];
+      state[storeName][id] = { fingerprint: fingerprint(q), selected: sel, submitted: true, updated_at: now, attempts: [...(prev?.attempts || []), { selected: sel, at: now }] };
+      save(); render();
+    });
+    submitBtn.disabled = !Number.isInteger(chosen);
+    if (!saved?.submitted) actions.append(submitBtn);
+    else actions.append(button('重置练习', 'secondary', () => { delete state[storeName][id]; save(); render(); }));
+    cardEl.append(actions); container.append(cardEl);
+  }
+  function renderDailyReviewPanel(content, reviewItems) {
+    const panel = make('section', 'dashboard-panel review-panel');
+    panel.id = 'daily-review-panel';
+    panel.append(make('h3', '', `今日复习建议（${reviewItems.length} 题 · 不改变通过状态）`), make('p', 'muted', '根据复习间隔与历史错题抽取，用于主动回忆巩固。'));
+    for (const { l, q } of reviewItems) renderStandaloneQuestionCard(panel, l, q, 'review_answers', '间隔复习');
+    content.append(panel);
   }
   function render() {
     const stamp = view + ':' + (view === 'dashboard' || view === 'wrong' ? '' : lesson?.id);
@@ -338,6 +424,18 @@
       for (const formula of Array.isArray(s.formulas) ? s.formulas : []) el.append(renderFormula(formula));
       for (const diagram of Array.isArray(s.diagrams) ? s.diagrams : []) el.append(renderDiagram(diagram));
       if (s.example) { const example = make('div', 'example'); example.append(make('strong', '', '用一个例子理解'), make('div', 'example-body', s.example)); el.append(example); }
+      if (Array.isArray(s.evidence_notes) && s.evidence_notes.length) {
+        const det = make('details', 'evidence-notes');
+        det.append(make('summary', '', `事实依据与摘录（${s.evidence_notes.length} 条）`));
+        const ul = make('ul');
+        for (const note of s.evidence_notes) {
+          const text = note.illustrative
+            ? `[示意] ${note.claim}`
+            : `[${note.source_id}${note.locator ? ' · ' + note.locator : ''}] ${note.claim}${note.quote ? ` — 原文：“${note.quote}”` : ''}`;
+          ul.append(make('li', '', text));
+        }
+        det.append(ul); el.append(det);
+      }
       content.append(el);
     }
     const takeaways = card('带走这几个要点', '', 'soft'); takeaways.append(list('ul', 'takeaways', lesson.takeaways)); content.append(takeaways);
@@ -434,10 +532,33 @@
     if (diagram.caption) figure.append(make('figcaption', '', diagram.caption));
     return figure;
   }
-  function practiceText(value) { if (typeof value === 'string') return value; if (Array.isArray(value)) return value.map(practiceText).join('\n'); if (value && typeof value === 'object') return Object.values(value).map(practiceText).join('\n'); return value == null ? '' : String(value); }
+  function practiceText(value) {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return value.map(practiceText).join('\n');
+    if (value && typeof value === 'object') {
+      if (value.prompt || value.task || value.given) return [value.given, value.prompt || value.task].filter(Boolean).join('\n');
+      return Object.values(value).map(practiceText).join('\n');
+    }
+    return value == null ? '' : String(value);
+  }
   function renderPractice() {
-    const content = $('content'); if (lesson.practice) content.append(card('把知识用起来', practiceText(lesson.practice)));
-    else content.append(card('用自己的话解释', '合上阅读内容，用自己的话写下今天学到的要点，再举一个你熟悉的例子。'));
+    const content = $('content');
+    if (lesson.practice) {
+      const prCard = card('把知识用起来', practiceText(lesson.practice));
+      if (lesson.practice && typeof lesson.practice === 'object') {
+        const pr = lesson.practice;
+        const ans = pr.computed_answer || pr.answer_text || pr.expected_output;
+        const steps = Array.isArray(pr.solution_steps) ? pr.solution_steps : [];
+        if (ans || steps.length) {
+          const det = make('details', 'practice-solution');
+          det.append(make('summary', '', '查看参考解答与步骤'));
+          if (ans) det.append(make('p', '', '参考结果：' + ans));
+          if (steps.length) det.append(list('ol', '', steps));
+          prCard.append(det);
+        }
+      }
+      content.append(prCard);
+    } else content.append(card('用自己的话解释', '合上阅读内容，用自己的话写下今天学到的要点，再举一个你熟悉的例子。'));
     const el = card(), label = make('label', 'notes-label', '我的学习笔记'); label.htmlFor = 'lesson-notes';
     const notes = make('textarea'); notes.id = 'lesson-notes'; notes.placeholder = '记录你的理解、练习答案，以及还想弄清的问题……'; notes.value = state.notes[nkey(lesson)]?.text || '';
     const status = make('p', 'save-status', storageAvailable ? '输入后自动保存在当前浏览器' : '暂存于本次页面，请导出备份'); status.setAttribute('role', 'status');
@@ -468,6 +589,26 @@
     if (current > 0) actions.append(button('上一题', 'secondary', () => changeQuestion(current - 1)));
     if (current + 1 < questions.length) actions.append(button('下一题 →', 'secondary', () => changeQuestion(current + 1)));
     el.append(actions); content.append(el); appendCompletion();
+    if (Array.isArray(lesson.practice_pool) && lesson.practice_pool.length) {
+      const pool = lesson.practice_pool;
+      const mis = a?.submitted && !correct(lesson, q) && Array.isArray(q.misconceptions) ? q.misconceptions[a.selected] : null;
+      const qConcepts = new Set(Array.isArray(q.concepts) ? q.concepts : []);
+      const matched = a?.submitted && !correct(lesson, q)
+        ? pool.filter(pq => (mis && Array.isArray(pq.misconceptions) && pq.misconceptions.includes(mis)) || (Array.isArray(pq.concepts) && pq.concepts.some(c => qConcepts.has(c))))
+        : [];
+      const suggested = matched.length ? matched : (a?.submitted && !correct(lesson, q) ? [pool[0]] : []);
+      if (suggested.length) {
+        const pushBox = card('针对错题的巩固变式', '这道加练题针对刚才的知识点，不计入本课通过判定。');
+        pushBox.id = 'wrong-followup-pool';
+        renderStandaloneQuestionCard(pushBox, lesson, suggested[0], 'pool_answers', '错题变式');
+        content.append(pushBox);
+      }
+      const det = make('details', 'pool-panel');
+      det.id = 'practice-pool-panel';
+      det.append(make('summary', '', `加练题库（共 ${pool.length} 题 · 不计入本课通过）`));
+      for (const pq of pool) renderStandaloneQuestionCard(det, lesson, pq, 'pool_answers', '加练');
+      content.append(det);
+    }
   }
   function appendCompletion() {
     if (!complete(lesson)) return;
@@ -494,6 +635,11 @@
   $('import-file').addEventListener('change', async event => { const file = event.target.files[0]; if (!file) return; try { if (file.size > 10 * 1024 * 1024) announce('正在读取较大的学习记录，请保持页面打开；存储不足时仍可在本次页面学习并导出。'); const result = mergePayload(JSON.parse(await file.text())); save(); render(); announce(`导入完成，合并了 ${result.accepted} 道题的记录。${result.skipped ? `另有 ${result.skipped} 条记录因题目已变更或格式无效而跳过。` : ''}${result.quarantined ? `${result.quarantined} 条异常时间记录已单独保留，可导出检查。` : ''}笔记已按更新时间合并。`); } catch (error) { announce('无法导入：' + (error instanceof SyntaxError ? '文件不是有效的 JSON 记录。' : error.message)); } event.target.value = ''; });
   $('course-title').textContent = course.title; document.title = course.title + ' · KnowledgeToPlan';
   $('course-meta').textContent = `${course.days} 天 · 每天 ${course.daily_minutes} 分钟${course.start_date ? ' · ' + course.start_date + ' 开始' : ''}${course.study_time ? ' · ' + course.study_time + ' ' + course.timezone : ''}`;
+  const banner = $('draft-banner');
+  if (banner) {
+    if (data.meta?.draft) { banner.textContent = '草稿：内容未经独立核验，仅供审阅与试学，不代表事实或答案已核对。'; banner.hidden = false; }
+    else banner.hidden = true;
+  }
   const dayFromHash = () => { const match = /^#day-(\d+)$/.exec(location.hash); return match && lessons.find(l => l.day === Number(match[1])); };
   const refreshCalendar = () => { if (view === 'dashboard' && dashboardDate !== dateKey()) render(); };
   window.addEventListener('focus', refreshCalendar);

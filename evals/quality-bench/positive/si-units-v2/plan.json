@@ -1,0 +1,271 @@
+{
+  "schema_version": 2,
+  "course": {
+    "id": "si-units-bench-v2",
+    "title": "国际单位制基本规范与换算",
+    "goal": "依据单位符号与数值书写规范，完成长度与速率的单位换算",
+    "background": "中学理科基础",
+    "days": 1,
+    "daily_minutes": 20,
+    "timezone": "Asia/Shanghai"
+  },
+  "sources": [
+    {
+      "id": "src-nist",
+      "title": "NIST 国际单位制书写规则笔记",
+      "path": "evals/source-notes/nist-rules.txt",
+      "locator": "第1行"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "day-001",
+      "day": 1,
+      "title": "SI 单位符号与速率换算",
+      "objectives": [
+        "写出标准单位符号与数值间隔",
+        "完成米每秒与毫米到米的换算"
+      ],
+      "concepts": [
+        "si-notation",
+        "si-rate"
+      ],
+      "activities": [
+        {
+          "kind": "learn",
+          "minutes": 8
+        },
+        {
+          "kind": "practice",
+          "minutes": 6
+        },
+        {
+          "kind": "quiz",
+          "minutes": 6
+        }
+      ],
+      "sections": [
+        {
+          "title": "符号规范与基本换算",
+          "body": "使用标准单位符号且不加复数后缀，数值与单位之间保留一个空格；米每秒记作 m/s [[ev-nist-1]]。演示示例：1 m = 1000 mm（示意换算）。",
+          "example": "速率 150 m ÷ 30 s = 5 m/s。",
+          "claims": [
+            {
+              "text": "标准规范要求单位符号不加复数、数值与单位保留空格且 m/s 表示米每秒。",
+              "evidence": [
+                "ev-nist-1"
+              ]
+            },
+            {
+              "text": "示意数据：150 米在 30 秒内平均速率为 5 m/s。",
+              "illustrative": true
+            }
+          ]
+        }
+      ],
+      "practice": {
+        "prompt": "将 250 毫米换算为米，并求 120 米在 30 秒内的平均速率。",
+        "params": {
+          "d": 120,
+          "t": 30
+        },
+        "answer_expr": "d / t",
+        "unit": "m/s",
+        "round": 1,
+        "solution_steps": [
+          "250 ÷ 1000 = 0.25 m",
+          "120 ÷ 30 = 4.0 m/s"
+        ]
+      },
+      "takeaways": [
+        "数值与单位之间保留空格，单位符号不加复数。"
+      ],
+      "source_ids": [
+        "src-nist"
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "type": "single",
+          "level": "understand",
+          "concepts": [
+            "si-notation"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "以下哪项符合 SI 单位符号书写规范？",
+          "answer": {
+            "text": "12 m/s（数值与符号间留空格，符号不加 s 复数）",
+            "why": "规范要求数值与单位符号留空格，且符号不作复数变化。"
+          },
+          "distractors": [
+            {
+              "text": "12meters/s（连写且使用复数）",
+              "misconception": "no-space-plural",
+              "why": "缺少空格且给单位名称加了复数变形。"
+            },
+            {
+              "text": "12 ms（用 ms 表示米每秒）",
+              "misconception": "confuse-ms",
+              "why": "ms 表示毫秒，米每秒应写作 m/s。"
+            },
+            {
+              "text": "12m/s（省略数值与单位间的空格）",
+              "misconception": "omit-space",
+              "why": "数值与单位符号之间应留空格。"
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "si-rate"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "物体在 25 秒内匀速前进 150 米，其平均速率是：",
+          "params": {
+            "d": 150,
+            "t": 25
+          },
+          "unit": "m/s",
+          "round": 1,
+          "answer": {
+            "expr": "d / t",
+            "expected": 6.0,
+            "why": "平均速率等于路程除以时间：150 / 25 = {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "t / d",
+              "misconception": "invert-ratio",
+              "why": "把时间和路程分子分母颠倒了。"
+            },
+            {
+              "expr": "d - t",
+              "misconception": "subtract-units",
+              "why": "不同物理量不能直接相减。"
+            },
+            {
+              "expr": "d * t",
+              "misconception": "multiply-units",
+              "why": "速率是路程除以时间而非相乘。"
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "si-rate"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "一段长度读数为 250 毫米，换算为米是：",
+          "params": {
+            "mm": 250
+          },
+          "unit": "m",
+          "round": 2,
+          "answer": {
+            "expr": "mm / 1000",
+            "expected": 0.25,
+            "why": "毫米换算为米需除以 1000，得到 {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "mm / 100",
+              "misconception": "cm-factor",
+              "why": "误用了厘米的 100 倍换算关系。"
+            },
+            {
+              "expr": "mm / 10",
+              "misconception": "dm-factor",
+              "why": "误用了分米的 10 倍换算关系。"
+            },
+            {
+              "expr": "mm * 1000",
+              "misconception": "wrong-direction",
+              "why": "把除以 1000 的方向写反成乘以 1000。"
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "type": "single",
+          "level": "analyze",
+          "concepts": [
+            "si-notation"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "当把 5 m 改写为 5000 mm 时，发生改变的是：",
+          "answer": {
+            "text": "数值与单位表达方式改变，但物理长度本身未变。",
+            "why": "单位缩小 1000 倍，数值相应放大 1000 倍以保持物理量不变。"
+          },
+          "distractors": [
+            {
+              "text": "实际物体长度同步放大 1000 倍。",
+              "misconception": "physical-length-changes",
+              "why": "单位换算只改变测量刻度，不改变物体真实长度。"
+            },
+            {
+              "text": "只能用于测量时间而不能用于长度。",
+              "misconception": "quantity-type-error",
+              "why": "米与毫米均为长度单位。"
+            },
+            {
+              "text": "必须把单位写成 mms 复数形式。",
+              "misconception": "plural-symbol",
+              "why": "SI 单位符号永远不加复数后缀 s。"
+            }
+          ]
+        }
+      ],
+      "practice_pool": [
+        {
+          "id": "p1",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "si-rate"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "加练：60 米用时 12 秒，平均速率是多少？",
+          "params": {
+            "d": 60,
+            "t": 12
+          },
+          "unit": "m/s",
+          "round": 1,
+          "answer": {
+            "expr": "d / t",
+            "why": "60 / 12 = {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "d + t",
+              "misconception": "add-units",
+              "why": "路程与时间量纲不同，不能相加。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

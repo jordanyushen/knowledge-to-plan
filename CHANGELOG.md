@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `schema_version: 2` authoring format binding answers, distractors, `misconception` tags, and `taught_in` locators; compute `numeric_choice` items via safe AST evaluator `safe_calc.py` and deterministically shuffle/balance options via `compile_items.py`.
+- Add source-grounded evidence card checks (`check_evidence.py`) and concept prerequisite graph checks / goal-map derivation (`check_concepts.py`).
+- Add deterministic pedagogy lints for explanation mismatches, taught-before-tested violations, missing practice solutions, quiz-time mismatches, cognitive level distribution, implausible distractors, hype wording, unsourced numbers, and assessment concentration.
+- Add isolated R1–R4 review packet generation (`make_review_packets.py`) and mandatory quality gating (`quality_gate.py` + `build_course.py --quality-gate` / explicit `--draft` banner).
+- Add tiered questions (`practice_pool` wrong-answer variants and `review_pull` daily reviews) plus collapsible practice solutions and evidence citations in the offline web app without altering threshold completion metrics.
+- Add `evals/quality-bench/` negative/positive regression suite and `evals/run_quality_bench.py`.
 - Record task-level estimate evidence and bind reproducible budgets to the final plan.
 - Gate complete-course delivery on unchanged independent constraints, scoped budget,
   mapped outcomes, and unresolved teaching risks; preserve the legacy draft builder.

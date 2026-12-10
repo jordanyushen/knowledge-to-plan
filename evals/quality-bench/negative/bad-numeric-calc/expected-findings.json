@@ -1,0 +1,6 @@
+{
+  "strict": true,
+  "expected_codes": [
+    "structure_invalid"
+  ]
+}

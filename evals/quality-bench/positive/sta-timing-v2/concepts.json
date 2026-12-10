@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "concepts": [
+    {
+      "id": "sta-setup",
+      "name": "建立时间检查与裕量",
+      "terms": [
+        "Setup",
+        "建立时间",
+        "T_clk",
+        "Slack"
+      ],
+      "core": true,
+      "prereq": [],
+      "evidence": [
+        "ev-sta-1"
+      ],
+      "goal_id": "sta-goal"
+    },
+    {
+      "id": "sta-hold",
+      "name": "保持时间检查与裕量",
+      "terms": [
+        "Hold",
+        "保持时间",
+        "T_hold"
+      ],
+      "core": true,
+      "prereq": [
+        "sta-setup"
+      ],
+      "evidence": [
+        "ev-sta-2"
+      ],
+      "goal_id": "sta-goal"
+    }
+  ]
+}

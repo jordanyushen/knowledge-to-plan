@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "cards": [
+    {
+      "id": "ev-sta-1",
+      "source_id": "src-sta",
+      "locator": "p.12 §3.1",
+      "quote": "Setup slack equals T_clk + T_skew - (T_cq + T_data_max + T_setup); lowering clock frequency increases T_clk (e.g. from 2.00 ns to 2.50 ns) and can fix setup violations.",
+      "claim": "建立时间裕量公式包含周期 T_clk，将时钟周期从 2.00 ns 增大到 2.50 ns 可增大建立裕量。",
+      "numbers": [
+        "2.00",
+        "2.50"
+      ],
+      "illustrative": false
+    },
+    {
+      "id": "ev-sta-2",
+      "source_id": "src-sta",
+      "locator": "p.14 §3.2",
+      "quote": "Hold check does not depend on T_clk; Hold slack = T_cq + T_data_min - T_hold - T_skew.",
+      "claim": "保持时间检查不依赖时钟周期 T_clk。",
+      "numbers": [],
+      "illustrative": false
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "cards": [
+    {
+      "id": "ev-nist-1",
+      "source_id": "src-nist",
+      "locator": "line 1",
+      "quote": "use standard symbols; do not pluralize symbols; m/s denotes meter per second; keep a space between numerical value and unit symbol.",
+      "claim": "使用标准单位符号、不加复数、m/s 表示米每秒、数值与单位符号间留空格。",
+      "numbers": [],
+      "illustrative": false
+    }
+  ]
+}

@@ -33,34 +33,42 @@ python3 <skill-dir>/scripts/budget_evidence.py --estimate /absolute/path/estimat
 - **borderline**：说明可能卡住的知识点，加入复盘节点，提供轻量调整选项。可在不突破硬约束的前提下先安排明确的核心范围，列出原目标与排除内容并重估；不得宣称完整掌握原范围。
 - **insufficient**：直接展示“可用时间 vs 所需区间”和依据，提出可比较的具体方案：保持每天时长并延长天数、保持天数并增加每天时长、保持两者但缩小到明确的核心目标。建议须符合每天24小时等现实边界，超过边界的结果只能说明该方向不可行。不得静默增加天数、加长每天学习、删掉用户主线或把超时任务塞进计划。先完成可评审的框架和调整建议，等用户选择后再生成依赖该选择的完整课程、日历或云端写入。
 
-## 3. 制定每日计划
+## 3. 分阶段编制证据、概念图与每日计划（S0–S3）
 
-- 一天一个可消化主题或明确的复盘/项目步骤。围绕先修关系推进，把用户背景能迁移的能力连接到新概念。双主线或多主线分别保留学习成果与检查点。
-- 每天写出目标、分钟分配、实际教学内容、具体例子、练习输入/产出、资料节选和掌握检查。讲解、活动、复习、答题合计不超过当天预算；不是每天把整节大学课塞进半小时。
-- 练习需要“给定数据/条件/单位/预期产出”，避免“做十题”却没有题目、“参考数据卡”却没有提供数据。复习日也要有具体题目或回忆任务。
-- 保留可调整的复盘与补缺机制。缺学后优先用后续复盘时段补缺；确需延长周期时提出建议，不自动改变已约定日期。自测通过只代表本课知识检查，和实际岗位能力分开验收。
+把写作拆成可独立检查的小阶段，由流程与程序决定质量，而不是一次写完：
 
-结构化计划使用 [references/plan-schema.md](references/plan-schema.md)。长课按 [分片编写规范](references/long-course-authoring.md) 固定目标/课次/复习节点，每批最多编写并检查5课，用 `merge_plan.py` 合并；不发布只有目录、后续占位或缺失课次却宣称完整的版本。
+- **S0 证据卡（`evidence.json`）**：先读 [证据与概念图规范](references/evidence-standard.md)，将资料关键断言、带单位/百分比数值和原文 `quote` 写入 `evidence.json`，运行 `check_evidence.py` 校验原文子串与数字一致。没有摘录的精确数字不得写成确定陈述；虚构算例必须显式标 `illustrative: true`。
+- **S1 概念图（`concepts.json`）**：整理核心概念、术语表 `terms` 与先修依赖 `prereq`，运行 `check_concepts.py` 检查拓扑序无环。
+- **S2 课次大纲与正文（`plan.json` 建议 `schema_version: 2`）**：一天一个可消化主题或复盘步骤。围绕先修关系推进，长课按 [分片编写规范](references/long-course-authoring.md) 每批最多编写并检查 3 课（工具最高兼容 5 课），用 `merge_plan.py --schema-version 2` 合并。
+- **练习与参考解答**：每天写出目标、分钟分配、教学正文（引用 `[[ev-id]]` 或 `claims`）、具体例子与结构化练习（`prompt` + `answer_expr`/`answer_text` + `solution_steps`），使学习者能够自查，禁止只写“做十题”或缺少参考解答。
+- 讲解、活动、复习、答题合计不超过当天预算；把“第几天复习哪几课”通过 `review_of` 与 `review_pull` 显式落地。
 
-## 4. 生成教学和测验
+## 4. 生成题目、编译检查与独立核验交付（S4 → C → R1–R4 → G）
 
 普通完整流程交付计划与可直接学习的离线HTML；用户明确只要计划、文档或其他格式时尊重其范围，不强制增加网站。
 
 - 完整HTML默认以 `#dashboard` 学习总览为入口，包含学习概览、四项进度指标、近13周每日学习量地图及日期详情；课程导航使用侧栏目录。生成或修改页面前读取 [references/dashboard-standard.md](references/dashboard-standard.md)，按其中的统计口径、轻量动效和验收标准实现。
-- 一天可完成多课，地图按真实新通过课数、唯一答题数及对应计划分钟累计，不按每日计划预算封顶；计划分钟不代表实际计时。入场、进度与打卡动效遵循减少动态效果设置，不影响保存和判分。
+- 一天可完成多课，地图按真实新通过课数、唯一答题数及对应计划分钟累计，不按每日计划预算封顶；计划分钟不代表实际计时。加练题库与今日复习单独记录，不改变通过判定与唯一答题统计。入场、进度与打卡动效遵循减少动态效果设置，不影响保存和判分。
 - 界面与交互参考 [assets/baseline/index.html](assets/baseline/index.html) 和 [plan.json](assets/baseline/plan.json)，用 `scripts/build_baseline.py` 重建演示。正式课程使用本次资料与独立课程ID，不继承演示内容、成绩或种子记录。
-- 每课直接讲解，不把“请去读PDF”作为主体。可选原文用于溯源；必要的定义、例子、练习数据和公式条件留在课内。
-- 涉及公式或理工科内容时，按 [references/stem-content-standard.md](references/stem-content-standard.md) 核对公式的来源、符号、排版、单位、适用条件与计算结果；需要表达受力、电路、结构、坐标、流程或时序关系时补上必要示意图。正文、例题、练习、题目及选项使用同一核验标准，不能把“页面能打开”当作公式正确。
-- 默认每课3道单选题，可按用户偏好与学习预算调整。每题只有一个无歧义正确答案，显式填写 `correct_index`，所有选项均有对应的正误原因，先在课内教过所考内容。数值题核对单位、边界与结果；跨学科类比说明适用范围。避免总把正确答案放在同一位置，移动选项时同步对应解析。开放论述或实际写码另设产出与 rubric，单选通过不表示这些能力通过。
-- 默认全部题目订正为正确后才记录本课通过；答错即时说明该选项为何不对、提供重试并进入错题本。记录复习与订正，不把反复点击同一题累加为完成更多题。
-- 使用附带模板生成自包含HTML，不依赖联网字体、脚本、模型接口或登录。进度存在浏览器本地，可导出/导入；明确不同设备、在线与离线副本不自动同步。外部原文链接仍需网络。
+- 每课直接讲解，不把“请去读PDF”作为主体；禁用夸张情绪化修辞（如 `hype-terms.txt`）。
+- 涉及公式或理工科内容时，按 [references/stem-content-standard.md](references/stem-content-standard.md) 核对公式的来源、符号、排版、单位、适用条件与计算结果；需要表达受力、电路、结构、坐标、流程或时序关系时补上必要示意图。
+- **S4 出题规范（v2，三层题量）**：
+  - **门槛题 `questions`**：每课建议 **4–6 题**（对应学习目标×2），计入本课通过；阶段复盘课可设 `checkpoint: true` 安排 **10–20 题**。按每题 1–1.5 分钟核对 `quiz` 预算。纯记忆题（`recall`）每课不超过 40%，至少包含 1 道 `apply` 或 `analyze` 题。
+  - **加练题库 `practice_pool`**：每课建议配 **6–10 题**，答错门槛题后自动推送同概念/同误解变式，不计入通过。
+  - **间隔复习 `review_pull`**：配置如 `{"from": [-1, -3, -7], "count": 3, "prefer": "wrong"}`，首页自动抽取巩固题。
+  - **作者禁止手写 `options` 与 `correct_index`**：只需写 `answer` 和带 `misconception` 误解标签的 `distractors`（禁用荒谬选项）；数值题统一写 `type: "numeric_choice"` 与 `expr` 表达式，由 `safe_calc.py` 算值校验碰撞，由 `compile_items.py` 确定性打乱选项。每题必须填写 `taught_in` 与 `concepts` 落实先教后考。
+- **C 编译与教学检查 + R1–R4 独立核验**：按 [独立核验与门禁规范](references/review-roles.md) 生成隔离核验包，交由独立核验角色（建议与作者不同模型）执行 R1 盲答、R2 事实核验、R3 仅凭正文作答（以及必要的 R4 解析对齐），最终汇总门禁并交付：
 
 ```bash
-python3 <skill-dir>/scripts/budget_evidence.py --estimate /absolute/path/estimate.json --plan /absolute/path/plan.json --output /absolute/path/budget.json --expected-days 30 --expected-daily-minutes 30
-python3 <skill-dir>/scripts/build_course.py --plan /absolute/path/plan.json --estimate /absolute/path/estimate.json --budget /absolute/path/budget.json --goal-map /absolute/path/goal-map.json --output /absolute/path/output --expected-days 30 --expected-daily-minutes 30
+python3 <skill-dir>/scripts/check_evidence.py --evidence /abs/evidence.json --plan /abs/plan.json
+python3 <skill-dir>/scripts/check_concepts.py --concepts /abs/concepts.json --plan /abs/plan.json --evidence /abs/evidence.json --estimate /abs/estimate.json --derive-goal-map /abs/goal-map.json
+python3 <skill-dir>/scripts/budget_evidence.py --estimate /abs/estimate.json --plan /abs/plan.json --output /abs/budget.json --expected-days 30 --expected-daily-minutes 30
+python3 <skill-dir>/scripts/make_review_packets.py --plan /abs/plan.json --evidence /abs/evidence.json --output /abs/packets
+python3 <skill-dir>/scripts/quality_gate.py --plan /abs/plan.json --packets-manifest /abs/packets/manifest.json --reviews /abs/r1.jsonl /abs/r2.jsonl /abs/r3.jsonl --evidence /abs/evidence.json --concepts /abs/concepts.json --goal-map /abs/goal-map.json --output /abs/quality-gate.json
+python3 <skill-dir>/scripts/build_course.py --plan /abs/plan.json --estimate /abs/estimate.json --budget /abs/budget.json --goal-map /abs/goal-map.json --quality-gate /abs/quality-gate.json --evidence /abs/evidence.json --concepts /abs/concepts.json --output /abs/output --expected-days 30 --expected-daily-minutes 30
 ```
 
-将示例中的30天/30分钟替换为用户已经确认的约束，独立传入，不从待校验JSON反抄。按 [教学映射与复核规范](references/pedagogy-review.md) 写好 `goal-map.json`，再运行门禁；需处理已核实内容缺陷或精确风险处置时传入 `--review`。输出自包含 `index.html`、计划及审阅记录。生成器不代读资料或代写内容。旧 `build_learning_site.py` 仅校验结构，保留给旧课程和草稿，不能用来绕过完整交付门禁。理工科排版参考 [示例](assets/stem-example/index.html)，不继承其内容或课程ID。
+将示例中的30天/30分钟替换为用户已经确认的约束，独立传入，不从待校验JSON反抄。`build_course.py` 默认强制要求 `--quality-gate`；仅在用户明确要求先看未核验草稿时加 `--draft`（页面顶部将显示草稿警告横幅）。旧 `build_learning_site.py` 保留给旧课程与最小草稿测试。理工科排版参考 [示例](assets/stem-example/index.html)，不继承其内容或课程ID。
 
 ## 5. 按需连接日历、云盘与在线网站
 

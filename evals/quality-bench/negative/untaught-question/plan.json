@@ -1,0 +1,527 @@
+{
+  "schema_version": 2,
+  "course": {
+    "id": "sta-v2-test",
+    "title": "静态时序分析微课",
+    "goal": "计算单条路径的建立时间与保持时间裕量并识别典型修复方向",
+    "background": "数字逻辑基础",
+    "days": 2,
+    "daily_minutes": 24,
+    "timezone": "Asia/Shanghai"
+  },
+  "sources": [
+    {
+      "id": "src-sta",
+      "title": "时序分析讲义",
+      "locator": "p.12 §3.1"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "day-001",
+      "day": 1,
+      "title": "建立时间检查",
+      "objectives": [
+        "计算并判断时序裕量",
+        "识别常见计算误区"
+      ],
+      "concepts": [
+        "sta-setup"
+      ],
+      "activities": [
+        {
+          "kind": "learn",
+          "minutes": 10
+        },
+        {
+          "kind": "practice",
+          "minutes": 8
+        },
+        {
+          "kind": "quiz",
+          "minutes": 6
+        }
+      ],
+      "sections": [
+        {
+          "title": "核心公式与物理意义",
+          "body": "本节讲解 Setup 建立时间与 T_clk 周期裕量 Slack 计算 [[ev-sta-1]]。",
+          "example": "例如 T_clk=2.00ns 时裕量可由公式算出。",
+          "claims": [
+            {
+              "text": "建立时间裕量公式包含周期 T_clk，将时钟周期从 2.00 ns 增大到 2.50 ns 可增大建立裕量。",
+              "evidence": [
+                "ev-sta-1"
+              ]
+            }
+          ]
+        }
+      ],
+      "practice": {
+        "prompt": "已知 T_clk=2.00, T_skew=0.10, T_cq=0.15, T_data_max=1.55, T_su=0.12，求 Setup Slack。",
+        "params": {
+          "T_clk": 2.0,
+          "T_skew": 0.1,
+          "T_cq": 0.15,
+          "T_dmax": 1.55,
+          "T_su": 0.12
+        },
+        "answer_expr": "T_clk + T_skew - (T_cq + T_dmax + T_su)",
+        "unit": "ns",
+        "round": 2,
+        "solution_steps": [
+          "2.00 + 0.10 = 2.10 ns",
+          "0.15 + 1.55 + 0.12 = 1.82 ns",
+          "2.10 - 1.82 = 0.28 ns"
+        ]
+      },
+      "takeaways": [
+        "建立检查依赖 T_clk，保持检查不依赖 T_clk。"
+      ],
+      "source_ids": [
+        "src-sta"
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "sta-setup"
+          ],
+          "taught_in": {
+            "lesson": "day-002",
+            "section": 0
+          },
+          "prompt": "当 T_clk=2.00ns, T_skew=0.10ns, T_cq=0.15ns, T_dmax=1.55ns, T_su=0.12ns 时，Setup Slack 为：",
+          "params": {
+            "T_clk": 2.0,
+            "T_skew": 0.1,
+            "T_cq": 0.15,
+            "T_dmax": 1.55,
+            "T_su": 0.12
+          },
+          "unit": "ns",
+          "round": 2,
+          "answer": {
+            "expr": "T_clk + T_skew - (T_cq + T_dmax + T_su)",
+            "expected": 0.28,
+            "why": "按建立检查公式计算得 {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "T_clk - T_skew - (T_cq + T_dmax + T_su)",
+              "misconception": "skew-sign-flip",
+              "why": "把正偏斜符号弄反了。"
+            },
+            {
+              "expr": "T_clk + T_skew - (T_dmax + T_su)",
+              "misconception": "omit-tcq",
+              "why": "漏掉了发送触发器 T_cq。"
+            },
+            {
+              "expr": "T_clk + T_skew - (T_cq + T_dmax)",
+              "misconception": "omit-tsetup",
+              "why": "漏掉了建立时间 T_setup。"
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "type": "single",
+          "level": "understand",
+          "concepts": [
+            "sta-setup"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "以下关于建立时间与保持时间对时钟周期 T_clk 依赖性的判断，哪项正确？",
+          "answer": {
+            "text": "建立检查包含 T_clk，而保持检查不依赖 T_clk。",
+            "why": "建立检查跨一个周期，保持检查发生在同一有效沿，不依赖周期。"
+          },
+          "distractors": [
+            {
+              "text": "降频增大 T_clk 可以同时解决建立与保持违规。",
+              "misconception": "freq-fixes-hold",
+              "why": "降频无法改变保持约束。"
+            },
+            {
+              "text": "保持检查依赖 T_clk，而建立检查与周期无关。",
+              "misconception": "swap-setup-hold",
+              "why": "把建立和保持的周期依赖弄反了。"
+            },
+            {
+              "text": "两条检查公式都不包含时钟周期。",
+              "misconception": "omit-clk",
+              "why": "建立检查需要包含 T_clk。"
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "type": "single",
+          "level": "analyze",
+          "concepts": [
+            "sta-setup"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "若某路径 Setup Slack=+0.28ns 而 Hold Slack=-0.05ns，恰当修复方式是：",
+          "answer": {
+            "text": "在数据路径插入适当 Delay Buffer 并确认 Setup 仍满足要求。",
+            "why": "插入数据延迟可垫高最小延迟以消除 Hold 负裕量。"
+          },
+          "distractors": [
+            {
+              "text": "降低工作频率以扩大时钟周期来修复 Hold 违规。",
+              "misconception": "slow-clock-for-hold",
+              "why": "Hold 检查与时钟周期无关，降频无效。"
+            },
+            {
+              "text": "增大组合逻辑最大延迟但不检验 Setup 裕量。",
+              "misconception": "ignore-setup-impact",
+              "why": "加延迟会消耗 Setup 裕量，必须联检。"
+            },
+            {
+              "text": "在时钟路径上删除缓冲器使接收沿更晚到达。",
+              "misconception": "wrong-skew-direction",
+              "why": "接收时钟更晚到达会进一步恶化 Hold 违规。"
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "type": "single",
+          "level": "apply",
+          "concepts": [
+            "sta-setup"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "第1课综合判断：当组合逻辑最大延迟略微增大时，哪项裕量最先减小？",
+          "answer": {
+            "text": "Setup 裕量减小，因为最大延迟直接从可用周期中扣除。",
+            "why": "T_data_max 在 Setup 检查减号之后，增大它会直接减小 Setup Slack。"
+          },
+          "distractors": [
+            {
+              "text": "Hold 裕量减小，因为最大延迟决定了信号最短到达时间。",
+              "misconception": "confuse-max-min-delay",
+              "why": "Hold 检查使用的是最小路径延迟 T_data_min。"
+            },
+            {
+              "text": "工作电压自动升高，从而抵消全部延迟增长。",
+              "misconception": "voltage-auto-scale",
+              "why": "路径延迟不会自发拉高芯片电源电压。"
+            },
+            {
+              "text": "时钟偏斜必然变为零。",
+              "misconception": "skew-vanish",
+              "why": "数据路径长度不影响时钟树物理到达时间差。"
+            }
+          ]
+        }
+      ],
+      "practice_pool": [
+        {
+          "id": "p1",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "sta-setup"
+          ],
+          "taught_in": {
+            "lesson": "day-001",
+            "section": 0
+          },
+          "prompt": "加练：若 T_clk 变为 2.50ns（其余不变），Setup Slack 为：",
+          "params": {
+            "T_clk": 2.5,
+            "T_skew": 0.1,
+            "T_cq": 0.15,
+            "T_dmax": 1.55,
+            "T_su": 0.12
+          },
+          "unit": "ns",
+          "round": 2,
+          "answer": {
+            "expr": "T_clk + T_skew - (T_cq + T_dmax + T_su)",
+            "why": "T_clk 增大 0.50ns 后得 {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "T_clk - T_skew - (T_cq + T_dmax + T_su)",
+              "misconception": "skew-sign-flip",
+              "why": "偏斜符号弄反。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "day-002",
+      "day": 2,
+      "title": "保持时间检查",
+      "objectives": [
+        "计算并判断时序裕量",
+        "识别常见计算误区"
+      ],
+      "concepts": [
+        "sta-hold"
+      ],
+      "activities": [
+        {
+          "kind": "learn",
+          "minutes": 10
+        },
+        {
+          "kind": "practice",
+          "minutes": 8
+        },
+        {
+          "kind": "quiz",
+          "minutes": 6
+        }
+      ],
+      "sections": [
+        {
+          "title": "核心公式与物理意义",
+          "body": "本节讲解 Hold 保持时间与 T_hold 约束，保持检查与时钟周期无关 [[ev-sta-2]]。",
+          "example": "例如 T_clk=2.00ns 时裕量可由公式算出。",
+          "claims": [
+            {
+              "text": "保持时间检查不依赖时钟周期 T_clk。",
+              "evidence": [
+                "ev-sta-2"
+              ]
+            }
+          ]
+        }
+      ],
+      "practice": {
+        "prompt": "已知 T_clk=2.00, T_skew=0.10, T_cq=0.15, T_data_max=1.55, T_su=0.12，求 Setup Slack。",
+        "params": {
+          "T_clk": 2.0,
+          "T_skew": 0.1,
+          "T_cq": 0.15,
+          "T_dmax": 1.55,
+          "T_su": 0.12
+        },
+        "answer_expr": "T_clk + T_skew - (T_cq + T_dmax + T_su)",
+        "unit": "ns",
+        "round": 2,
+        "solution_steps": [
+          "2.00 + 0.10 = 2.10 ns",
+          "0.15 + 1.55 + 0.12 = 1.82 ns",
+          "2.10 - 1.82 = 0.28 ns"
+        ]
+      },
+      "takeaways": [
+        "建立检查依赖 T_clk，保持检查不依赖 T_clk。"
+      ],
+      "source_ids": [
+        "src-sta"
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "sta-hold"
+          ],
+          "taught_in": {
+            "lesson": "day-002",
+            "section": 0
+          },
+          "prompt": "当 T_clk=2.00ns, T_skew=0.10ns, T_cq=0.15ns, T_dmax=1.55ns, T_su=0.12ns 时，Setup Slack 为：",
+          "params": {
+            "T_clk": 2.0,
+            "T_skew": 0.1,
+            "T_cq": 0.15,
+            "T_dmax": 1.55,
+            "T_su": 0.12
+          },
+          "unit": "ns",
+          "round": 2,
+          "answer": {
+            "expr": "T_clk + T_skew - (T_cq + T_dmax + T_su)",
+            "expected": 0.28,
+            "why": "按建立检查公式计算得 {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "T_clk - T_skew - (T_cq + T_dmax + T_su)",
+              "misconception": "skew-sign-flip",
+              "why": "把正偏斜符号弄反了。"
+            },
+            {
+              "expr": "T_clk + T_skew - (T_dmax + T_su)",
+              "misconception": "omit-tcq",
+              "why": "漏掉了发送触发器 T_cq。"
+            },
+            {
+              "expr": "T_clk + T_skew - (T_cq + T_dmax)",
+              "misconception": "omit-tsetup",
+              "why": "漏掉了建立时间 T_setup。"
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "type": "single",
+          "level": "understand",
+          "concepts": [
+            "sta-hold"
+          ],
+          "taught_in": {
+            "lesson": "day-002",
+            "section": 0
+          },
+          "prompt": "以下关于建立时间与保持时间对时钟周期 T_clk 依赖性的判断，哪项正确？",
+          "answer": {
+            "text": "建立检查包含 T_clk，而保持检查不依赖 T_clk。",
+            "why": "建立检查跨一个周期，保持检查发生在同一有效沿，不依赖周期。"
+          },
+          "distractors": [
+            {
+              "text": "降频增大 T_clk 可以同时解决建立与保持违规。",
+              "misconception": "freq-fixes-hold",
+              "why": "降频无法改变保持约束。"
+            },
+            {
+              "text": "保持检查依赖 T_clk，而建立检查与周期无关。",
+              "misconception": "swap-setup-hold",
+              "why": "把建立和保持的周期依赖弄反了。"
+            },
+            {
+              "text": "两条检查公式都不包含时钟周期。",
+              "misconception": "omit-clk",
+              "why": "建立检查需要包含 T_clk。"
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "type": "single",
+          "level": "analyze",
+          "concepts": [
+            "sta-hold"
+          ],
+          "taught_in": {
+            "lesson": "day-002",
+            "section": 0
+          },
+          "prompt": "若某路径 Setup Slack=+0.28ns 而 Hold Slack=-0.05ns，恰当修复方式是：",
+          "answer": {
+            "text": "在数据路径插入适当 Delay Buffer 并确认 Setup 仍满足要求。",
+            "why": "插入数据延迟可垫高最小延迟以消除 Hold 负裕量。"
+          },
+          "distractors": [
+            {
+              "text": "降低工作频率以扩大时钟周期来修复 Hold 违规。",
+              "misconception": "slow-clock-for-hold",
+              "why": "Hold 检查与时钟周期无关，降频无效。"
+            },
+            {
+              "text": "增大组合逻辑最大延迟但不检验 Setup 裕量。",
+              "misconception": "ignore-setup-impact",
+              "why": "加延迟会消耗 Setup 裕量，必须联检。"
+            },
+            {
+              "text": "在时钟路径上删除缓冲器使接收沿更晚到达。",
+              "misconception": "wrong-skew-direction",
+              "why": "接收时钟更晚到达会进一步恶化 Hold 违规。"
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "type": "single",
+          "level": "apply",
+          "concepts": [
+            "sta-hold"
+          ],
+          "taught_in": {
+            "lesson": "day-002",
+            "section": 0
+          },
+          "prompt": "第2课综合判断：当组合逻辑最大延迟略微增大时，哪项裕量最先减小？",
+          "answer": {
+            "text": "Setup 裕量减小，因为最大延迟直接从可用周期中扣除。",
+            "why": "T_data_max 在 Setup 检查减号之后，增大它会直接减小 Setup Slack。"
+          },
+          "distractors": [
+            {
+              "text": "Hold 裕量减小，因为最大延迟决定了信号最短到达时间。",
+              "misconception": "confuse-max-min-delay",
+              "why": "Hold 检查使用的是最小路径延迟 T_data_min。"
+            },
+            {
+              "text": "工作电压自动升高，从而抵消全部延迟增长。",
+              "misconception": "voltage-auto-scale",
+              "why": "路径延迟不会自发拉高芯片电源电压。"
+            },
+            {
+              "text": "时钟偏斜必然变为零。",
+              "misconception": "skew-vanish",
+              "why": "数据路径长度不影响时钟树物理到达时间差。"
+            }
+          ]
+        }
+      ],
+      "practice_pool": [
+        {
+          "id": "p1",
+          "type": "numeric_choice",
+          "level": "apply",
+          "concepts": [
+            "sta-hold"
+          ],
+          "taught_in": {
+            "lesson": "day-002",
+            "section": 0
+          },
+          "prompt": "加练：若 T_clk 变为 2.50ns（其余不变），Setup Slack 为：",
+          "params": {
+            "T_clk": 2.5,
+            "T_skew": 0.1,
+            "T_cq": 0.15,
+            "T_dmax": 1.55,
+            "T_su": 0.12
+          },
+          "unit": "ns",
+          "round": 2,
+          "answer": {
+            "expr": "T_clk + T_skew - (T_cq + T_dmax + T_su)",
+            "why": "T_clk 增大 0.50ns 后得 {{result}}。"
+          },
+          "distractors": [
+            {
+              "expr": "T_clk - T_skew - (T_cq + T_dmax + T_su)",
+              "misconception": "skew-sign-flip",
+              "why": "偏斜符号弄反。"
+            }
+          ]
+        }
+      ],
+      "review_of": [
+        1
+      ],
+      "review_pull": {
+        "from": [
+          -1
+        ],
+        "count": 2,
+        "prefer": "wrong"
+      }
+    }
+  ]
+}

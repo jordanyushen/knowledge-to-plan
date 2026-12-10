@@ -2,22 +2,57 @@
 
 用于可复现的本地教学页面和可选ICS。字段采用UTF-8；分钟用整数，天数指学习日数，不把整个资料自动视为已经掌握。
 
-课程 schema 仍为1；新增长课分片、估算、预算与目标映射均为作者侧记录，不写入学习者进度。完整课程使用 [预算交付门禁](budget-estimation.md) 和 [教学风险复核](pedagogy-review.md)；原构建器保持旧课程与草稿兼容。
+新课程**推荐采用 `schema_version: 2`**（作者只写正确项和带误解标签的干扰项、数值题交由 `safe_calc.py` 计算、由 `compile_items.py` 确定性打乱选项与位置分布，彻底消灭解析错位）。`schema_version: 1` 保持完全向后兼容，用于旧课程和基准夹具。
+
+完整课程交付使用 [预算交付门禁](budget-estimation.md)、[证据与概念图规范](evidence-standard.md)、[教学风险复核](pedagogy-review.md) 与 [独立核验与门禁规范](review-roles.md)。
 
 ## 顶层
 
-- `schema_version`: 固定为1。
+- `schema_version`: `1`（旧版格式）或 `2`（推荐新版质控格式）。
 - `course`: `id`（稳定标识，用于区分浏览器进度）、`title`、`goal`、`background`、`days`（正整数）、`daily_minutes`（正整数）、`timezone`（IANA名称，例如Asia/Hong_Kong）。可选`start_date`（YYYY-MM-DD）、`study_time`（HH:MM）、`study_dates`（恰好days个递增且不重复的YYYY-MM-DD；指定时覆盖连续日期生成）。`study_time`为每天开始时间，不是时长。
-- `sources`: 来源对象数组，每项`id`、`title`及至少一种定位方式`url`/`path`/`locator`。`url`只允许http(s)，本地文件用`path`；`locator`可描述用户粘贴的原文段落。避免把个人文件路径当作公网可访问链接。
+- `sources`: 来源对象数组，每项`id`、`title`及至少一种定位方式`url`/`path`/`locator`。`url`只允许http(s)，本地文件用`path`；`locator`需含页码/节号或具体段落。避免把个人文件路径当作公网可访问链接。
 - `lessons`: 恰好days项，`day`连续1…days，每个`id`唯一，顺序与学习日一致。
 
 ## 每日条目
 
-必填：`id`、`day`、`title`、`objectives`（至少1项）、`activities`（至少1项，每项`kind`和正整数`minutes`）、`sections`（至少1项，每项`title`和非空实际讲解`body`）、`takeaways`（至少1项）、`questions`（至少1道）、`source_ids`（至少1个存在的来源ID）。
+必填：`id`、`day`、`title`、`objectives`（至少1项）、`activities`（至少1项，每项`kind`和正整数`minutes`）、`sections`（至少1项，每项`title`和非空实际讲解`body`）、`takeaways`（至少1项）、`questions`（至少1道，新课程建议4–6道，阶段测 `checkpoint: true` 可10–20道）、`source_ids`（至少1个存在的来源ID）。
 
-`activities`分钟总和不超过`course.daily_minutes`，涵盖阅读、练习、复习和测验，`kind`为可读标签（如learn/practice/review/quiz）。可选`sections[].example`、`practice`、`review_of`（整数序号数组，例如第3课回顾前两课写 `[1, 2]`；每项必须小于本课 `day`，不能填课次ID字符串）。项目或复习条目同样提供教学内容和可判断的知识检查，不填“待完善”。
+`activities`分钟总和不超过`course.daily_minutes`，涵盖阅读、练习、复习和测验，`kind`为可读标签（如learn/practice/review/quiz）。可选字段：
+- `sections[].example`、`sections[].claims[]`（`{"text": "...", "evidence": ["ev-id"], "illustrative": false}`）或行内 `[[ev-id]]` 证据引用。
+- `concepts`: 概念 ID 数组（关联 `concepts.json`）。
+- `review_of`: 整数序号数组（例如第3课回顾前两课写 `[1, 2]`；每项必须小于本课 `day`）。
+- `checkpoint`: 布尔值，标识阶段综合测验课。
+- `practice`: 支持纯字符串（兼容 v1）或结构化对象：
+  ```json
+  {
+    "prompt": "题目描述...",
+    "params": {"T_clk": 2.00, "T_skew": 0.10},
+    "answer_expr": "T_clk + T_skew",
+    "unit": "ns",
+    "round": 2,
+    "answer_text": "非数值题的文字参考解答",
+    "solution_steps": ["步骤1...", "步骤2..."]
+  }
+  ```
+- `practice_pool`: 可选加练题库数组（每课建议6–10道），答错门槛题后自动推送同概念/同误解变式，**不计入本课通过与唯一答题统计**。
+- `review_pull`: 可选间隔复习抽题规则，如 `{"from": [-1, -3, -7], "count": 3, "prefer": "wrong"}`，在首页展示“今日复习建议”。
 
-每题：`id`（在该课内唯一）、`prompt`、`options`（至少2个不同非空字符串）、`correct_index`（从0计数的整数；不是字母或布尔值）、`explanations`（与选项数相同，每个选项都解释为什么对/错）。默认每课3题4选项，但不是模板硬限制。
+### 题目格式（`schema_version: 2`，推荐）
+
+v2 题目**禁止手写 `options`/`correct_index`/`explanations`**，由 `compile_items.py` 计算与打乱：
+
+- 通用必填：`id`（课内唯一）、`type`（`single` 或 `numeric_choice`）、`level`（`recall|understand|apply|analyze`）、`concepts`（非空概念ID数组）、`taught_in`（`{"lesson": "<lesson_id>", "section": 0}`，必须指向当前或此前课次）、`prompt`。
+- `type: "single"`：
+  - `answer`: `{"text": "正确选项", "why": "正确原因"}`
+  - `distractors`: 至少1项（建议3项），每项 `{"text": "干扰项", "misconception": "误解slug", "why": "具体错误原因"}`；题内 `misconception` 不重复。
+- `type: "numeric_choice"`：
+  - `params`: 数值参数字典、`unit`: 单位字符串、`round`: 小数保留位数（0–12）。
+  - `answer`: `{"expr": "安全数学表达式", "expected": 可选核对数字, "why": "可含 {{result}}"}`
+  - `distractors`: 每项 `{"expr": "对应误算表达式", "misconception": "误解slug", "why": "原因"}`。任意两项在 `round` 后数值碰撞会被直接拦截。
+
+### 题目格式（`schema_version: 1`，兼容旧版）
+
+每题：`id`（在该课内唯一）、`prompt`、`options`（至少2个不同非空字符串）、`correct_index`（从0计数的整数）、`explanations`（与选项数相同）。默认每课3题4选项，但不是模板硬限制。
 
 ## 可选公式与示意图
 

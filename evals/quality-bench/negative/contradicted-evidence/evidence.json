@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "cards": [
+    {
+      "id": "ev-nist-1",
+      "source_id": "src-nist",
+      "locator": "line 1",
+      "quote": "fabricated text that is not in NIST file",
+      "claim": "规范要求使用 99.5% 纯度。",
+      "numbers": [],
+      "illustrative": false
+    }
+  ]
+}

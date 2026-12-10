@@ -170,7 +170,68 @@ async function main() {
   await testTimeIntegrityAndBackups();
   testContrast();
   testScientificContent();
-  console.log('PASS: time quarantine/undated legacy records, focus restoration, large-backup recovery, text contrast; quiz gating/retry/completion, resume, fingerprints, deep links, history, import/export, notes, storage fallback; dashboard metrics, lesson navigation, calendar map, check-in idempotency, timezone boundaries, real-activity migration, backup validation, uncapped daily learning volume, and scientific-content rendering/fallbacks.');
+  await testTieredQuestionsAndDraft();
+  console.log('PASS: time quarantine/undated legacy records, focus restoration, large-backup recovery, text contrast; quiz gating/retry/completion, resume, fingerprints, deep links, history, import/export, notes, storage fallback; dashboard metrics, lesson navigation, calendar map, check-in idempotency, timezone boundaries, real-activity migration, backup validation, uncapped daily learning volume, scientific-content rendering/fallbacks, draft banner, practice solutions, practice pool, and daily review.');
+}
+
+async function testTieredQuestionsAndDraft() {
+  const tiered = clone(fixture);
+  tiered.course.id = 'tiered-draft-test';
+  tiered.meta = { draft: true };
+  tiered.lessons[0].practice = {
+    prompt: '计算 500 毫米是多少米。',
+    computed_answer: '0.50 米',
+    solution_steps: ['500 ÷ 1000 = 0.50 米']
+  };
+  tiered.lessons[0].questions[0].concepts = ['len-conv'];
+  tiered.lessons[0].questions[0].misconceptions = ['mult-1000', null, 'div-10'];
+  tiered.lessons[0].practice_pool = [{
+    id: 'pool-1', prompt: '加练：750 毫米是多少米？', options: ['0.75 米', '75 米'],
+    correct_index: 0, explanations: ['750 ÷ 1000 = 0.75 米', '小数点少移了一位'],
+    concepts: ['len-conv'], misconceptions: [null, 'div-10']
+  }];
+  tiered.lessons[1].review_pull = { from: [-1], count: 2, prefer: 'wrong' };
+
+  const store = new Map();
+  const ui = launch(tiered, store, '#day-1', false, Date.now());
+  assert.equal(ui.get('draft-banner').hidden, false, 'Draft course displays visible draft banner');
+  assert.ok(ui.get('draft-banner').textContent.includes('草稿'));
+
+  const clean = clone(fixture);
+  assert.equal(launch(clean, new Map(), '#day-1').get('draft-banner').hidden, true, 'Non-draft course hides draft banner');
+
+  ui.click('02 练习与笔记', 'study-tabs');
+  assert.ok(ui.get('content').textContent.includes('0.50 米'), 'Structured practice shows computed solution');
+  assert.ok(ui.get('content').textContent.includes('500 ÷ 1000 = 0.50 米'), 'Structured practice shows solution steps');
+
+  // Wrong answer triggers targeted follow-up from practice_pool without altering progress
+  ui.click('03 当日测验', 'study-tabs');
+  ui.choose(0);
+  ui.click('提交答案');
+  assert.ok(ui.get('wrong-followup-pool'), 'Wrong submission surfaces targeted practice_pool variant');
+  assert.ok(ui.get('wrong-followup-pool').textContent.includes('750 毫米'));
+
+  // Answering the practice pool item does not pass lesson or inflate threshold stat
+  const poolRadio = ui.all('wrong-followup-pool').find(el => el.tagName === 'input' && el.value === '0');
+  poolRadio.checked = true;
+  poolRadio.events.change({ target: poolRadio });
+  ui.click('提交查看解析', 'wrong-followup-pool');
+  assert.equal(ui.get('progress-percent').textContent, '0%', 'Pool practice never passes the lesson');
+  ui.get('dashboard-link').click();
+  assert.equal(ui.get('stat-questions').textContent, '0 / 5', 'Pool practice does not count as threshold correct answer');
+  assert.ok(ui.get('daily-review-panel'), 'Dashboard shows daily review panel for wrong/scheduled items');
+  assert.ok(ui.get('daily-review-panel').textContent.includes('今日复习建议'));
+
+  // Export and re-import retains pool_answers & review_answers, and old v1 backups without them work
+  ui.get('export-progress').click();
+  const exported = JSON.parse(await ui.downloads[0].text());
+  assert.equal(Object.keys(exported.pool_answers).length, 1, 'Export preserves pool_answers');
+  const legacyNoTier = clone(exported);
+  delete legacyNoTier.pool_answers;
+  delete legacyNoTier.review_answers;
+  const restored = launch(tiered, new Map(), '#dashboard', false, Date.now() + 1000);
+  await restored.import(legacyNoTier);
+  assert.equal(restored.get('stat-completed').textContent, '0 / 4', 'Legacy backup without tiered keys imports cleanly');
 }
 
 function testScientificContent() {
