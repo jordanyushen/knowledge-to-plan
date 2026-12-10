@@ -80,7 +80,7 @@ def make_ics(data):
 
 
 def build(data, output, calendar=False, overwrite=False, expected_days=None, expected_daily_minutes=None,
-          evidence=None, draft=False):
+          evidence=None, draft=False, outlook_ics=False):
     """No external writes; output and all required assets are on the local filesystem."""
     issues = validate_plan(data, expected_days, expected_daily_minutes)
     if issues:
@@ -92,7 +92,12 @@ def build(data, output, calendar=False, overwrite=False, expected_days=None, exp
         meta['draft'] = True
         course_payload['meta'] = meta
     output = Path(output).resolve()
-    names = ['index.html', 'plan.json'] + (['compiled-plan.json'] if compile_report['compiled'] else []) + (['schedule.ics'] if calendar else [])
+    names = (
+        ['index.html', 'plan.json']
+        + (['compiled-plan.json'] if compile_report['compiled'] else [])
+        + (['schedule.ics'] if calendar else [])
+        + (['outlook-schedule.ics'] if outlook_ics else [])
+    )
     if not overwrite and any((output / n).exists() for n in names):
         raise ValueError('输出已有同名文件；先检查目标，用--overwrite重新生成自己管理的产物')
     template = (ASSETS / 'index.html').read_text(encoding='utf-8')
@@ -108,6 +113,10 @@ def build(data, output, calendar=False, overwrite=False, expected_days=None, exp
     }
     html = re.sub(r'\{\{(?:STYLE|COURSE_JSON|SCRIPT)\}\}', lambda m: substitutions[m.group()], template)
     ics = make_ics(data) if calendar else None  # Fail before writing any output if schedule is invalid.
+    outlook_text = None
+    if outlook_ics:
+        from outlook_sync import make_outlook_ics
+        outlook_text = make_outlook_ics(data)
     output.mkdir(parents=True, exist_ok=True)
     (output / 'index.html').write_text(html, encoding='utf-8')
     (output / 'plan.json').write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -115,7 +124,11 @@ def build(data, output, calendar=False, overwrite=False, expected_days=None, exp
         (output / 'compiled-plan.json').write_text(json.dumps(compiled, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if ics is not None:
         (output / 'schedule.ics').write_bytes(ics.encode('utf-8'))
-    return {'html': str(output / 'index.html'), 'plan': str(output / 'plan.json'), 'calendar': str(output / 'schedule.ics') if calendar else None,
+    if outlook_text is not None:
+        (output / 'outlook-schedule.ics').write_bytes(outlook_text.encode('utf-8'))
+    return {'html': str(output / 'index.html'), 'plan': str(output / 'plan.json'),
+            'calendar': str(output / 'schedule.ics') if calendar else None,
+            'outlook_ics': str(output / 'outlook-schedule.ics') if outlook_ics else None,
             'days': data['course']['days'], 'daily_minutes': data['course']['daily_minutes'],
             'questions': sum(len(l['questions']) for l in data['lessons']), 'offline_dependencies': 'none', 'calendar_events_created': False,
             'budget_arithmetic_verified': False, 'facts_verified': False, 'compiled': compile_report['compiled'],
@@ -129,6 +142,7 @@ def main():
     p.add_argument('--evidence', type=Path)
     p.add_argument('--draft', action='store_true')
     p.add_argument('--calendar', action='store_true', help='另行导出ICS；不会加入任何在线日历')
+    p.add_argument('--outlook-ics', action='store_true', help='可选：导出适配 Outlook 的 outlook-schedule.ics')
     p.add_argument('--overwrite', action='store_true', help='检查过目标后，重新生成同名产物')
     p.add_argument('--expected-days', type=int, help='用户已确认的学习天数')
     p.add_argument('--expected-daily-minutes', type=int, help='用户已确认的每日预算')
@@ -136,7 +150,8 @@ def main():
     try:
         evidence = json.loads(args.evidence.read_text(encoding='utf-8')) if args.evidence else None
         result = build(load_validated(args.plan), args.output, args.calendar, args.overwrite,
-                       args.expected_days, args.expected_daily_minutes, evidence=evidence, draft=args.draft)
+                       args.expected_days, args.expected_daily_minutes, evidence=evidence,
+                       draft=args.draft, outlook_ics=args.outlook_ics)
     except (OSError, ValueError) as error:
         print(json.dumps({'built': False, 'error': str(error)}, ensure_ascii=False), file=sys.stderr)
         return 2

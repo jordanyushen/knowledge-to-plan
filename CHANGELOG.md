@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add optional Outlook calendar integration (`scripts/outlook_sync.py`, `build_course.py --outlook-ics`, and an optional sidebar export panel in the offline web app supporting Outlook-compatible ICS and conflict-checked Microsoft Graph sync).
 - Add `schema_version: 2` authoring format binding answers, distractors, `misconception` tags, and `taught_in` locators; compute `numeric_choice` items via safe AST evaluator `safe_calc.py` and deterministically shuffle/balance options via `compile_items.py`.
 - Add source-grounded evidence card checks (`check_evidence.py`) and concept prerequisite graph checks / goal-map derivation (`check_concepts.py`).
 - Add deterministic pedagogy lints for explanation mismatches, taught-before-tested violations, missing practice solutions, quiz-time mismatches, cognitive level distribution, implausible distractors, hype wording, unsourced numbers, and assessment concentration.
