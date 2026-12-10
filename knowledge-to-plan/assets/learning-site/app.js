@@ -192,7 +192,7 @@
     $('lesson-list').replaceChildren(...lessons.map(l => {
       const b = button('', 'lesson-link', () => openLesson(l));
       b.append(make('span', 'day-number', String(l.day).padStart(2, '0')), make('span', 'lesson-title', l.title), make('span', 'lesson-check', complete(l) ? '✓' : ''));
-      if (lesson?.id === l.id && !['wrong', 'dashboard'].includes(view)) b.setAttribute('aria-current', 'page');
+      if (lesson?.id === l.id && !['wrong', 'dashboard', 'outlook'].includes(view)) b.setAttribute('aria-current', 'page');
       b.setAttribute('aria-label', `第 ${l.day} 天：${l.title}${complete(l) ? '，已通过' : ''}`);
       b.title = l.title;
       return b;
@@ -396,13 +396,14 @@
     content.append(panel);
   }
   function render() {
-    const stamp = view + ':' + (view === 'dashboard' || view === 'wrong' ? '' : lesson?.id);
+    const stamp = view + ':' + (['dashboard', 'wrong', 'outlook'].includes(view) ? '' : lesson?.id);
     enteringView = stamp !== lastRenderedView; lastRenderedView = stamp;
     $('content').classList.remove('motion-enter');
     updateSidebar(); $('content').replaceChildren(); $('lesson-heading').replaceChildren(); $('study-tabs').replaceChildren();
-    $('study-tabs').hidden = ['dashboard', 'wrong'].includes(view);
+    $('study-tabs').hidden = ['dashboard', 'wrong', 'outlook'].includes(view);
     if (view === 'dashboard') { renderDashboard(); finishMotion(); return; }
     if (view === 'wrong') { renderWrong(); finishMotion(); return; }
+    if (view === 'outlook') { renderOutlookSync(); finishMotion(); return; }
     const heading = $('lesson-heading');
     heading.append(make('p', 'lesson-kicker', `DAY ${String(lesson.day).padStart(2, '0')} / ${course.days} · 每天 ${course.daily_minutes} 分钟`), make('h2', '', lesson.title));
     if (complete(lesson)) heading.append(make('span', 'badge', '✓ 本课已通过'));
@@ -627,9 +628,79 @@
     }
     const actions = make('div', 'actions'); actions.append(button('返回当前课程', 'primary', () => openLesson(lesson))); $('content').append(actions);
   }
+  function icsEscape(v) { return String(v).replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,'); }
+  function toUtcFromCourseLocal(dateStr, timeStr) {
+    const [y, m, d] = dateStr.split('-').map(Number), [hh, mm] = timeStr.split(':').map(Number);
+    let guess = Date.UTC(y, m - 1, d, hh, mm, 0);
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: course.timezone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    for (let k = 0; k < 2; k++) {
+      const pts = fmt.formatToParts(new Date(guess)), getP = n => Number(pts.find(p => p.type === n).value);
+      const got = Date.UTC(getP('year'), getP('month') - 1, getP('day'), getP('hour') % 24, getP('minute'), 0);
+      const want = Date.UTC(y, m - 1, d, hh, mm, 0);
+      if (got === want) break;
+      guess += (want - got);
+    }
+    return new Date(guess);
+  }
+  function formatIcsUtc(date) { return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z'); }
+  function buildOutlookIcsString(startDate, studyTime, reminderMinutes) {
+    const hasCustomDates = Array.isArray(course.study_dates) && course.study_dates.length === lessons.length && !startDate;
+    const baseDate = startDate || course.start_date || shiftDate(dateKey(), 1);
+    const stamp = formatIcsUtc(new Date());
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KnowledgeToPlan//Outlook Learning Schedule//ZH-CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEscape(course.title), 'X-WR-TIMEZONE:' + icsEscape(course.timezone)];
+    lessons.forEach((l, idx) => {
+      const dayStr = hasCustomDates ? course.study_dates[idx] : shiftDate(baseDate, idx);
+      const startUtc = toUtcFromCourseLocal(dayStr, studyTime);
+      const endUtc = new Date(startUtc.getTime() + course.daily_minutes * 60000);
+      const desc = `[KTP:${course.id}:${l.id}]\n学习目标：${l.objectives.join('；')}\n练习：${practiceText(l.practice || '完成本课知识检查')}`;
+      lines.push('BEGIN:VEVENT', `UID:${course.id}-${l.id}-${dayStr}@knowledge-to-plan`, 'DTSTAMP:' + stamp, 'DTSTART:' + formatIcsUtc(startUtc), 'DTEND:' + formatIcsUtc(endUtc), 'SUMMARY:' + icsEscape(`[KTP] D${String(l.day).padStart(3, '0')} ${l.title}`), 'DESCRIPTION:' + icsEscape(desc), 'CATEGORIES:KnowledgeToPlan', 'STATUS:CONFIRMED', 'TRANSP:OPAQUE', 'X-MICROSOFT-CDO-BUSYSTATUS:BUSY');
+      if (reminderMinutes > 0) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape(`学习提醒：${l.title}`), `TRIGGER:-PT${reminderMinutes}M`, 'END:VALARM');
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
+  function renderOutlookSync() {
+    $('lesson-heading').append(make('p', 'lesson-kicker', 'OPTIONAL CALENDAR SYNC'), make('h2', '', '同步到 Outlook 日历'), make('p', 'lesson-goal', '可选功能：将学习计划导出为 Outlook 兼容的 .ics 日历文件，不会自动写入或修改你的账户。'));
+    const box = card('设置同步时段与提醒', `课程时区：${course.timezone} · 共 ${lessons.length} 课 · 每次 ${course.daily_minutes} 分钟`);
+    const form = make('div', 'outlook-form');
+    const defaultDate = course.start_date || shiftDate(dateKey(), 1);
+    const defaultTime = course.study_time || '20:00';
+    const mkField = (id, labelText, type, val) => {
+      const wrap = make('label', 'outlook-field'); wrap.htmlFor = id;
+      wrap.append(make('span', '', labelText));
+      const inp = make('input'); inp.id = id; inp.type = type; inp.value = val;
+      wrap.append(inp); form.append(wrap); return inp;
+    };
+    const dateInput = mkField('outlook-start-date', '开始日期', 'date', defaultDate);
+    const timeInput = mkField('outlook-study-time', '每日开始时间', 'time', defaultTime);
+    const remInput = mkField('outlook-reminder-minutes', '提前提醒（分钟，0 为不提醒）', 'number', '15');
+    remInput.min = '0'; remInput.max = '1440';
+    box.append(form);
+    const actions = make('div', 'actions');
+    const dlBtn = button('下载 Outlook 日历 (.ics)', 'primary', () => {
+      const d = (dateInput.value || defaultDate).trim(), t = (timeInput.value || defaultTime).trim(), r = Math.max(0, Math.min(1440, parseInt(remInput.value || '15', 10) || 0));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) { announce('请填写有效的开始日期（YYYY-MM-DD）和开始时间（HH:MM）。'); return; }
+      const ics = buildOutlookIcsString(d, t, r);
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' }), url = URL.createObjectURL(blob), a = make('a');
+      a.href = url; a.download = `${String(course.id).replace(/[^\p{L}\p{N}_-]/gu, '_')}-outlook.ics`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      announce(`已生成包含 ${lessons.length} 节课程的 Outlook 日历文件 (.ics)。请勿重复导入相同课程以免日历重复。`);
+    });
+    dlBtn.id = 'outlook-download-ics';
+    actions.append(dlBtn, button('返回学习总览', 'secondary', () => openDashboard()));
+    box.append(actions);
+    const guide = card('导入 Outlook 指引', '1. Outlook 桌面版（Windows/Mac）：双击下载的 .ics 文件即可批量导入。\n2. Outlook 网页版：打开 Outlook 日历 → 添加日历 → 从文件上传。\n3. 命令行直连 Microsoft Graph API：可使用仓库 scripts/outlook_sync.py --mode graph。');
+    const linkP = make('p', 'actions');
+    const a = make('a', 'secondary', '打开 Outlook 网页版日历 ↗');
+    a.href = 'https://outlook.live.com/calendar/'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    linkP.append(a); guide.append(linkP);
+    $('content').append(box, guide);
+  }
   $('menu-toggle').addEventListener('click', () => { const open = $('sidebar').classList.toggle('open'); $('menu-toggle').setAttribute('aria-expanded', String(open)); });
   $('dashboard-link').addEventListener('click', () => openDashboard());
   $('wrong-book').addEventListener('click', () => { view = 'wrong'; state.view = view; save(); render(); $('sidebar').classList.remove('open'); $('menu-toggle').setAttribute('aria-expanded', 'false'); $('main').focus(); });
+  $('outlook-sync-open')?.addEventListener('click', () => { view = 'outlook'; save(); render(); $('sidebar').classList.remove('open'); $('menu-toggle').setAttribute('aria-expanded', 'false'); $('main').focus(); });
   $('export-progress').addEventListener('click', () => { const blob = new Blob([JSON.stringify({ ...state, exported_at: new Date().toISOString() }, null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), a = make('a'); a.href = url; a.download = 'KnowledgeToPlan-' + String(course.id).replace(/[^\p{L}\p{N}_-]/gu, '_') + '-progress.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); announce(`学习记录已导出，包含进度、错题历史、笔记和异常记录。${blob.size > 10 * 1024 * 1024 ? '文件较大，恢复时请保持页面打开；浏览器存储容量可能不足。' : ''}`); });
   $('import-progress').addEventListener('click', () => $('import-file').click());
   $('import-file').addEventListener('change', async event => { const file = event.target.files[0]; if (!file) return; try { if (file.size > 10 * 1024 * 1024) announce('正在读取较大的学习记录，请保持页面打开；存储不足时仍可在本次页面学习并导出。'); const result = mergePayload(JSON.parse(await file.text())); save(); render(); announce(`导入完成，合并了 ${result.accepted} 道题的记录。${result.skipped ? `另有 ${result.skipped} 条记录因题目已变更或格式无效而跳过。` : ''}${result.quarantined ? `${result.quarantined} 条异常时间记录已单独保留，可导出检查。` : ''}笔记已按更新时间合并。`); } catch (error) { announce('无法导入：' + (error instanceof SyntaxError ? '文件不是有效的 JSON 记录。' : error.message)); } event.target.value = ''; });

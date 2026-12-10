@@ -232,6 +232,16 @@ async function testTieredQuestionsAndDraft() {
   const restored = launch(tiered, new Map(), '#dashboard', false, Date.now() + 1000);
   await restored.import(legacyNoTier);
   assert.equal(restored.get('stat-completed').textContent, '0 / 4', 'Legacy backup without tiered keys imports cleanly');
+
+  // Optional Outlook ICS export view works offline without affecting progress
+  ui.get('outlook-sync-open').click();
+  assert.ok(ui.get('content').textContent.includes('下载 Outlook 日历'));
+  ui.get('outlook-download-ics').click();
+  const icsText = await ui.downloads[ui.downloads.length - 1].text();
+  assert.ok(icsText.includes('METHOD:PUBLISH'), 'Outlook ICS includes METHOD:PUBLISH');
+  assert.ok(icsText.includes('X-MICROSOFT-CDO-BUSYSTATUS:BUSY'), 'Outlook ICS marks busy status');
+  assert.ok(icsText.includes('BEGIN:VALARM'), 'Outlook ICS includes reminder alarm');
+  assert.equal(icsText.split('BEGIN:VEVENT').length - 1, 4, 'Outlook ICS emits one event per lesson');
 }
 
 function testScientificContent() {

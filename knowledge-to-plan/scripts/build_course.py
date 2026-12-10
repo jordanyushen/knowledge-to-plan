@@ -20,7 +20,7 @@ from validate_plan import validate_plan
 def build_course(plan, estimate, budget, goal_map, output, expected_days,
                  expected_daily_minutes, review=None, calendar=False, overwrite=False,
                  quality_gate=None, draft=False, evidence=None, concepts=None,
-                 author_model=None, require_quality_gate=False):
+                 author_model=None, require_quality_gate=False, outlook_ics=False):
     errors = validate_plan(plan, expected_days, expected_daily_minutes)
     if errors:
         raise ValueError('\n'.join(errors))
@@ -80,6 +80,8 @@ def build_course(plan, estimate, budget, goal_map, output, expected_days,
         names.add('compiled-plan.json')
     if calendar:
         names.add('schedule.ics')
+    if outlook_ics:
+        names.add('outlook-schedule.ics')
     if not overwrite and any((output / name).exists() for name in names):
         raise ValueError('delivery output already exists; inspect it before using --overwrite')
 
@@ -115,7 +117,7 @@ def build_course(plan, estimate, budget, goal_map, output, expected_days,
                   for name, value in artifacts.items()}
     result = build(plan, output, calendar=calendar, overwrite=overwrite,
                    expected_days=expected_days, expected_daily_minutes=expected_daily_minutes,
-                   evidence=evidence, draft=draft)
+                   evidence=evidence, draft=draft, outlook_ics=outlook_ics)
     for name, value in serialized.items():
         (output / name).write_text(value, encoding='utf-8')
     return {**result, **report, 'report': str(output / 'delivery-report.json')}
@@ -134,6 +136,7 @@ def main():
     parser.add_argument('--expected-days', type=int, required=True)
     parser.add_argument('--expected-daily-minutes', type=int, required=True)
     parser.add_argument('--calendar', action='store_true')
+    parser.add_argument('--outlook-ics', action='store_true', help='Optional: export Outlook-compatible outlook-schedule.ics')
     parser.add_argument('--overwrite', action='store_true')
     args = parser.parse_args()
     try:
@@ -148,6 +151,7 @@ def main():
             concepts=load_json(args.concepts) if args.concepts else None,
             author_model=args.author_model,
             require_quality_gate=True,
+            outlook_ics=args.outlook_ics,
         )
     except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
         print(json.dumps({'delivered': False, 'error': str(error)}, ensure_ascii=False), file=sys.stderr)

@@ -1,7 +1,7 @@
 {
   "release_date": "2026-11-05",
   "archive": "dist/knowledge-to-plan-2026-11-05.zip",
-  "archive_sha256": "334c82caebd2fd4b526133fb94902ef5e089be9bef8dc9465b7596da5f80b91f",
+  "archive_sha256": "b9d7ecc0d87f463d806e26575e15f680dd130a467b3f03400c5e5e380c23ae11",
   "files": [
     {
       "path": "LICENSE",
@@ -20,8 +20,8 @@
     },
     {
       "path": "knowledge-to-plan/SKILL.md",
-      "bytes": 13021,
-      "sha256": "401af9c3e806b58222ee28a77aae2e3c6343bd29a1b6594850c3146555fe6c8c"
+      "bytes": 13182,
+      "sha256": "b69d08063556725da057381f42708067e5ff0aa9a14c58e0178c1a2f48403190"
     },
     {
       "path": "knowledge-to-plan/agents/openai.yaml",
@@ -30,8 +30,8 @@
     },
     {
       "path": "knowledge-to-plan/assets/baseline/index.html",
-      "bytes": 106724,
-      "sha256": "b44b5c2600693c75e6ea3cda8f750db5c281b3058b628ad84c5cd84ab0e704ce"
+      "bytes": 113307,
+      "sha256": "06c9e284b2ab4dfe4bd438a9d620e4b39ff9a74ff54fbf067fadb45b95f7c7b6"
     },
     {
       "path": "knowledge-to-plan/assets/baseline/plan.json",
@@ -40,23 +40,23 @@
     },
     {
       "path": "knowledge-to-plan/assets/learning-site/app.js",
-      "bytes": 54931,
-      "sha256": "66d5017a1037985574f1c22299e96e433ce03d4c492597678c47a67c874da44e"
+      "bytes": 61104,
+      "sha256": "8ba0750c72c97bd0d2a6565601f5fcf9edef9d4b8854980547083c6c8f20f94a"
     },
     {
       "path": "knowledge-to-plan/assets/learning-site/index.html",
-      "bytes": 2678,
-      "sha256": "b8060f7da769cc93d0eeb6d60ca30a85dd4bf953f7630a420cd940c2b6dd9907"
+      "bytes": 2807,
+      "sha256": "741fbee99256ff0a4d915c332e8ad1a4b605bce8d2e961ba85966520037bb827"
     },
     {
       "path": "knowledge-to-plan/assets/learning-site/style.css",
-      "bytes": 27308,
-      "sha256": "c200456bbf3b56ac122403aeadf4286bcfa6802cfe9689c10a015386cdbfd138"
+      "bytes": 27589,
+      "sha256": "982fb464106b3efba3f6fb3d28fee3057e7f21a06a92d2426fabb27b6018e124"
     },
     {
       "path": "knowledge-to-plan/assets/stem-example/index.html",
-      "bytes": 93362,
-      "sha256": "44a81d16b65cdfa59c148422340ca36b33b53f46869c83d6be5c5e4eb0024359"
+      "bytes": 99945,
+      "sha256": "37961c0a2fe564d1e6e65801d8fb1881c74c944db8cdbd6fbf8915fe3e9ad74f"
     },
     {
       "path": "knowledge-to-plan/assets/stem-example/plan.json",
@@ -75,8 +75,8 @@
     },
     {
       "path": "knowledge-to-plan/references/delivery.md",
-      "bytes": 3666,
-      "sha256": "0a7af7deccde6faaa954092c76491d9cf025d89f04466767559be3e84032efe1"
+      "bytes": 4128,
+      "sha256": "515b43937a0de6a4de11a83facfc233f44892a71a49e6efc3a7f1956993c4ae4"
     },
     {
       "path": "knowledge-to-plan/references/evidence-standard.md",
@@ -145,13 +145,13 @@
     },
     {
       "path": "knowledge-to-plan/scripts/build_course.py",
-      "bytes": 8669,
-      "sha256": "bcf8af5abef1eb74aefb9eec2eb1ee04656fe1d7bbd5ce153f2518b3a51b7683"
+      "bytes": 8944,
+      "sha256": "86c2ab9666cdd4739cefc158f586f0cd8bfa0fa5ce3ee093f5ee49b765b746a8"
     },
     {
       "path": "knowledge-to-plan/scripts/build_learning_site.py",
-      "bytes": 8122,
-      "sha256": "909dc66492872c6bc6ecbb3e2e87a71c44d6f49652db482a54ea5e3ab50a483f"
+      "bytes": 8765,
+      "sha256": "e1b4999c37da960d3da6337881ce976e9692eb555866c02ecf8f6618ab4310f7"
     },
     {
       "path": "knowledge-to-plan/scripts/check_concepts.py",
@@ -182,6 +182,11 @@
       "path": "knowledge-to-plan/scripts/merge_plan.py",
       "bytes": 9065,
       "sha256": "6966d639148231c334c69b9932ad486e00774fcf2f7cf91fa1ddac7ec19076ef"
+    },
+    {
+      "path": "knowledge-to-plan/scripts/outlook_sync.py",
+      "bytes": 16168,
+      "sha256": "66e885871fdea136162ef5723cc7b959a4e131e489ab019ea6c0290ac1be92b3"
     },
     {
       "path": "knowledge-to-plan/scripts/quality_gate.py",
@@ -219,6 +224,11 @@
       "sha256": "9b1decd6042316db55209a2b494097361a981a4d060e559e1162e200763d6e3d"
     },
     {
+      "path": "knowledge-to-plan/scripts/test_outlook_sync.py",
+      "bytes": 5299,
+      "sha256": "26711be7c6781d25f6b6fbb49cc947b4984f09fa0b49a91a18c9e97aeefc2ddb"
+    },
+    {
       "path": "knowledge-to-plan/scripts/test_pedagogy.py",
       "bytes": 11546,
       "sha256": "2f0327596e688a765239779e4e910ded823e6351361821a73ea285e5a2f3992e"
@@ -230,8 +240,8 @@
     },
     {
       "path": "knowledge-to-plan/scripts/test_runtime.cjs",
-      "bytes": 49490,
-      "sha256": "74e552648ddef468fad01d32c56c6a1eb8d362e93ac0db2421753c9fa3c2cca0"
+      "bytes": 50175,
+      "sha256": "7a73633e95340198f7d271051e58848d0006e0f9a98fed327ba8861a10fd761d"
     },
     {
       "path": "knowledge-to-plan/scripts/test_stem.py",

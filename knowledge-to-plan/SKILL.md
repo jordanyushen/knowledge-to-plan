@@ -75,7 +75,7 @@ python3 <skill-dir>/scripts/build_course.py --plan /abs/plan.json --estimate /ab
 仅在用户要求相关交付时执行，工具不可用就准确说明并交付本地结果。不要因为技能可调用就自动改动账户、原课程或分享设置。
 
 - 日历/云盘/在线发布流程和核验见 [references/delivery.md](references/delivery.md)，只在需要时读取。原始文件保留；云端文件和日历事件需有任务对应关系及写入回执。
-- 可用日历工具时优先原生创建；新完整课程可选用 `build_course.py --calendar` 生成手动导入的ICS备用；旧课程/草稿保留底层生成器路径。已有原生日历事件时，不让用户再次导入同一份ICS造成重复。
+- 可用日历工具时优先原生创建；新完整课程可选用 `build_course.py --calendar` 导出通用 ICS，或使用 `--outlook-ics` / `scripts/outlook_sync.py` 提供可选的 Outlook 兼容 `.ics` 导出及 Microsoft Graph 同步（需用户显式提供 `OUTLOOK_ACCESS_TOKEN` 环境变量，先 `--dry-run` 检查冲突）。已有原生日历事件时，不让用户再次导入同一份ICS造成重复。
 - 用户要求在线网站时采用可用的网站技能/托管工具并保留原受众。离线HTML不等于线上网址已经有离线缓存；PWA需另行实现和断网验证。
 
 ## 6. 验证与交付
