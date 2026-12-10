@@ -1,6 +1,6 @@
 # 改进实施状态
 
-第二轮多角度评价的本地实施另见 [预算与长课质量记录](teaching-quality-status.md)；下表仍保留第一轮0.2.0交付历史。
+第二轮多角度评价的本地实施另见 [预算与长课质量记录](teaching-quality-status.md)；流程决定质量改造方案与已落地内容见 [改造提案](proposals/model-independent-quality.md)（阶段 A–D 已完成：schema v2、程序计算与确定性打乱、证据卡与概念图校验、R1–R4 隔离核验与强制交付门禁、三层题量及正反例基准集）。下表仍保留第一轮0.2.0交付历史。
 
 2026-11-04，版本0.2.0，变更PR：https://github.com/jordanyushen/knowledge-to-plan/pull/1 。实际合并与发布回执见该PR及 https://github.com/jordanyushen/knowledge-to-plan/releases/tag/v0.2.0 。
 

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "constraints": {
+    "days": 2,
+    "daily_minutes": 24
+  },
+  "original_goal": "计算单条路径的建立时间与保持时间裕量并识别典型修复方向",
+  "selected_goal": "计算单条路径的建立时间与保持时间裕量并识别典型修复方向",
+  "background": "数字逻辑基础",
+  "scope": {
+    "mode": "full",
+    "excluded": []
+  },
+  "prerequisite_basis": "Assumes basic flip-flop concept.",
+  "prerequisites": [
+    {
+      "skill": "flip-flop",
+      "status": "assumed",
+      "evidence": "test fixture"
+    }
+  ],
+  "buffer_percent": 10,
+  "buffer_reason": "Small calculation buffer.",
+  "goals": [
+    {
+      "id": "sta-goal",
+      "outcome": "计算建立与保持裕量",
+      "source_ids": [
+        "src-sta"
+      ],
+      "basis": "Two lessons with worked calculation.",
+      "tasks": [
+        {
+          "kind": "learn",
+          "count": 1,
+          "minutes_low": 2,
+          "minutes_high": 3,
+          "description": "learn",
+          "basis": "test"
+        },
+        {
+          "kind": "example",
+          "count": 1,
+          "minutes_low": 2,
+          "minutes_high": 3,
+          "description": "example",
+          "basis": "test"
+        },
+        {
+          "kind": "practice",
+          "count": 1,
+          "minutes_low": 2,
+          "minutes_high": 3,
+          "description": "practice",
+          "basis": "test"
+        },
+        {
+          "kind": "feedback",
+          "count": 1,
+          "minutes_low": 2,
+          "minutes_high": 3,
+          "description": "feedback",
+          "basis": "test"
+        },
+        {
+          "kind": "review",
+          "count": 1,
+          "minutes_low": 2,
+          "minutes_high": 3,
+          "description": "review",
+          "basis": "test"
+        },
+        {
+          "kind": "quiz",
+          "count": 1,
+          "minutes_low": 2,
+          "minutes_high": 3,
+          "description": "quiz",
+          "basis": "test"
+        }
+      ]
+    }
+  ]
+}

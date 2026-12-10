@@ -50,6 +50,8 @@ jobs:
         run: python evals/check_long_course.py
       - name: Independently reviewed long-course fixed calculations
         run: python evals/long-course-independent-checks.py
+      - name: Quality benchmark (negative recall & positive clean check)
+        run: python evals/run_quality_bench.py
 
   release-integrity:
     name: Examples and release integrity

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "course": {
+    "id": "neg-mismatch",
+    "title": "错位示例",
+    "goal": "测试解析错位检测",
+    "background": "基础",
+    "days": 1,
+    "daily_minutes": 10,
+    "timezone": "Asia/Shanghai"
+  },
+  "sources": [
+    {
+      "id": "s1",
+      "title": "讲义",
+      "locator": "p.1"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "day-001",
+      "day": 1,
+      "title": "解析错位案例",
+      "objectives": [
+        "区分单位"
+      ],
+      "activities": [
+        {
+          "kind": "learn",
+          "minutes": 5
+        },
+        {
+          "kind": "quiz",
+          "minutes": 5
+        }
+      ],
+      "sections": [
+        {
+          "title": "基础",
+          "body": "SPEF 是标准寄生参数文件。"
+        }
+      ],
+      "practice": "输出：已确认 SPEF 格式。",
+      "takeaways": [
+        "SPEF 记录寄生参数"
+      ],
+      "source_ids": [
+        "s1"
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "prompt": "提取寄生电阻电容输出的标准文件是？",
+          "options": [
+            "SPEF 文件",
+            "TXT 日志"
+          ],
+          "correct_index": 0,
+          "explanations": [
+            "TXT 不是结构化寄生数据格式。",
+            "SPEF 记录版图走线的寄生参数。"
+          ]
+        }
+      ]
+    }
+  ]
+}

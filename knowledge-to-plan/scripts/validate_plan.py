@@ -8,8 +8,12 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
+from safe_calc import UnsafeExpressionError, eval_expr, round_numeric
 from stem_content import validate_section_visuals
 from timezone_support import resolve_timezone
+
+QUESTION_LEVELS = {'recall', 'understand', 'apply', 'analyze'}
+QUESTION_TYPES = {'single', 'numeric_choice'}
 
 
 def valid_date(value):
@@ -31,12 +35,166 @@ def text_list(value):
     return isinstance(value, list) and bool(value) and all(text(x) for x in value)
 
 
+def _validate_question_v1(q, qp, qids):
+    errors = []
+    if not isinstance(q, dict):
+        return [qp + '必须是对象']
+    qid = q.get('id')
+    if not text(qid) or (text(qid) and qid in qids):
+        errors.append(qp + '.id缺失或课内重复')
+    elif text(qid):
+        qids.add(qid)
+    if not text(q.get('prompt')):
+        errors.append(qp + '.prompt缺失')
+    options = q.get('options')
+    options_ok = text_list(options) and len(options) >= 2
+    if not options_ok or len(set(x.strip() for x in options)) != len(options):
+        errors.append(qp + '.options至少有两个不同选项')
+    correct = q.get('correct_index')
+    if type(correct) is not int or not options_ok or not 0 <= correct < len(options):
+        errors.append(qp + '.correct_index必须是选项内的整数索引')
+    if not text_list(q.get('explanations')) or not options_ok or len(q['explanations']) != len(options):
+        errors.append(qp + '.explanations必须覆盖每个选项')
+    return errors
+
+
+def _validate_question_v2(q, qp, qids):
+    errors = []
+    if not isinstance(q, dict):
+        return [qp + '必须是对象']
+    qid = q.get('id')
+    if not text(qid) or (text(qid) and qid in qids):
+        errors.append(qp + '.id缺失或课内重复')
+    elif text(qid):
+        qids.add(qid)
+    if not text(q.get('prompt')):
+        errors.append(qp + '.prompt缺失')
+    qtype = q.get('type', 'single')
+    if qtype not in QUESTION_TYPES:
+        errors.append(qp + '.type必须是single或numeric_choice')
+    if q.get('level') not in QUESTION_LEVELS:
+        errors.append(qp + '.level必须为recall/understand/apply/analyze之一')
+    if not text_list(q.get('concepts')):
+        errors.append(qp + '.concepts必须为非空概念ID数组')
+    taught = q.get('taught_in')
+    if not isinstance(taught, dict) or not text(taught.get('lesson')) or type(taught.get('section')) is not int or taught['section'] < 0:
+        errors.append(qp + '.taught_in必须包含lesson与非负整数section')
+    for forbidden in ('options', 'correct_index', 'explanations'):
+        if forbidden in q:
+            errors.append(qp + f'在v2中不得手写{forbidden}，请改用answer与distractors并由程序打乱')
+    answer = q.get('answer')
+    distractors = q.get('distractors')
+    if not isinstance(answer, dict):
+        errors.append(qp + '.answer必须是对象')
+    if not isinstance(distractors, list) or not distractors:
+        errors.append(qp + '.distractors至少需要一个干扰项')
+        distractors = []
+
+    if qtype == 'single':
+        seen_texts = set()
+        if isinstance(answer, dict):
+            if not text(answer.get('text')) or not text(answer.get('why')):
+                errors.append(qp + '.answer必须包含非空text与why')
+            else:
+                seen_texts.add(answer['text'].strip())
+        seen_misc = set()
+        for di, d in enumerate(distractors):
+            dp = f'{qp}.distractors[{di}]'
+            if not isinstance(d, dict):
+                errors.append(dp + '必须是对象')
+                continue
+            if not text(d.get('text')) or not text(d.get('why')) or not text(d.get('misconception')):
+                errors.append(dp + '必须包含非空text、misconception与why')
+                continue
+            norm = d['text'].strip()
+            if norm in seen_texts:
+                errors.append(dp + '.text与题内其他选项重复')
+            seen_texts.add(norm)
+            misc = d['misconception'].strip()
+            if misc in seen_misc:
+                errors.append(dp + '.misconception在题内重复')
+            seen_misc.add(misc)
+    elif qtype == 'numeric_choice':
+        params = q.get('params', {})
+        if not isinstance(params, dict):
+            errors.append(qp + '.params必须是对象')
+            params = {}
+        if 'unit' in q and not isinstance(q.get('unit'), str):
+            errors.append(qp + '.unit必须是字符串')
+        digits = q.get('round', 2)
+        if type(digits) is not int or not 0 <= digits <= 12:
+            errors.append(qp + '.round必须是0至12的整数')
+            digits = 2
+        seen_vals = set()
+        if isinstance(answer, dict):
+            if not text(answer.get('expr')) or not text(answer.get('why')):
+                errors.append(qp + '.answer必须包含非空expr与why')
+            else:
+                try:
+                    val = round_numeric(eval_expr(answer['expr'], params), digits)
+                    seen_vals.add(val)
+                    if 'expected' in answer:
+                        exp_val = answer['expected']
+                        if isinstance(exp_val, bool) or not isinstance(exp_val, (int, float)):
+                            errors.append(qp + '.answer.expected必须是数字')
+                        elif round_numeric(exp_val, digits) != val:
+                            errors.append(qp + f'.answer.expected({exp_val})与表达式计算结果({val})不一致')
+                except UnsafeExpressionError as exc:
+                    errors.append(qp + '.answer.expr错误：' + str(exc))
+        seen_misc = set()
+        for di, d in enumerate(distractors):
+            dp = f'{qp}.distractors[{di}]'
+            if not isinstance(d, dict):
+                errors.append(dp + '必须是对象')
+                continue
+            if not text(d.get('expr')) or not text(d.get('why')) or not text(d.get('misconception')):
+                errors.append(dp + '必须包含非空expr、misconception与why')
+                continue
+            misc = d['misconception'].strip()
+            if misc in seen_misc:
+                errors.append(dp + '.misconception在题内重复')
+            seen_misc.add(misc)
+            try:
+                val = round_numeric(eval_expr(d['expr'], params), digits)
+                if val in seen_vals:
+                    errors.append(dp + f'.expr计算结果({val})与正确答案或其他干扰项碰撞')
+                seen_vals.add(val)
+            except UnsafeExpressionError as exc:
+                errors.append(dp + '.expr错误：' + str(exc))
+    return errors
+
+
+def _validate_section_claims(s, sp):
+    errors = []
+    if 'claims' not in s:
+        return errors
+    claims = s.get('claims')
+    if not isinstance(claims, list):
+        return [sp + '.claims必须为数组']
+    for ci, claim in enumerate(claims):
+        cp = f'{sp}.claims[{ci}]'
+        if not isinstance(claim, dict) or not text(claim.get('text')):
+            errors.append(cp + '必须是含非空text的对象')
+            continue
+        ill = claim.get('illustrative', False)
+        if type(ill) is not bool:
+            errors.append(cp + '.illustrative必须是布尔值')
+        ev = claim.get('evidence')
+        if not ill and not text_list(ev):
+            errors.append(cp + '非示意断言必须提供非空evidence ID数组')
+        elif ev is not None and (not isinstance(ev, list) or any(not text(x) for x in ev)):
+            errors.append(cp + '.evidence必须为非空字符串数组')
+    return errors
+
+
 def validate_plan(data, expected_days=None, expected_daily_minutes=None):
     errors = []
     if not isinstance(data, dict):
         return ['根对象必须是JSON对象']
-    if type(data.get('schema_version')) is not int or data.get('schema_version') != 1:
-        errors.append('schema_version必须为整数1')
+    version = data.get('schema_version')
+    if type(version) is not int or version not in (1, 2):
+        errors.append('schema_version必须为整数1或2')
+        version = 1
     course = data.get('course')
     if not isinstance(course, dict):
         return errors + ['course必须是对象']
@@ -146,33 +304,54 @@ def validate_plan(data, expected_days=None, expected_daily_minutes=None):
             if isinstance(s, dict):
                 lesson_refs = set(refs) if text_list(refs) else set()
                 errors.extend(validate_section_visuals(s, f'{p}.sections[{section_index}]', source_ids, lesson_refs))
+                errors.extend(_validate_section_claims(s, f'{p}.sections[{section_index}]'))
         if 'review_of' in lesson and (not isinstance(lesson['review_of'], list) or any(type(n) is not int or n < 1 or n >= i + 1 for n in lesson['review_of'])):
             errors.append(p + '.review_of只能引用此前课次')
+        if 'checkpoint' in lesson and type(lesson['checkpoint']) is not bool:
+            errors.append(p + '.checkpoint必须是布尔值')
+        if 'practice' in lesson and isinstance(lesson['practice'], dict):
+            pr = lesson['practice']
+            if version == 2 and not (text(pr.get('prompt')) or text(pr.get('task'))):
+                errors.append(p + '.practice.prompt缺失')
+            if 'params' in pr and not isinstance(pr['params'], dict):
+                errors.append(p + '.practice.params必须是对象')
+            if 'answer_expr' in pr:
+                if not text(pr['answer_expr']):
+                    errors.append(p + '.practice.answer_expr必须是非空字符串')
+                else:
+                    try:
+                        eval_expr(pr['answer_expr'], pr.get('params', {}) if isinstance(pr.get('params'), dict) else {})
+                    except UnsafeExpressionError as exc:
+                        errors.append(p + '.practice.answer_expr错误：' + str(exc))
+            if 'solution_steps' in pr and not text_list(pr['solution_steps']):
+                errors.append(p + '.practice.solution_steps必须是非空字符串数组')
+        if 'review_pull' in lesson:
+            rp = lesson['review_pull']
+            if not isinstance(rp, dict):
+                errors.append(p + '.review_pull必须是对象')
+            else:
+                frm = rp.get('from')
+                if not isinstance(frm, list) or not frm or any(type(x) is not int or x >= 0 for x in frm):
+                    errors.append(p + '.review_pull.from必须是非空负整数数组')
+                if not positive_int(rp.get('count')):
+                    errors.append(p + '.review_pull.count必须是正整数')
+                if 'prefer' in rp and rp['prefer'] not in ('wrong', 'all', 'weak'):
+                    errors.append(p + '.review_pull.prefer必须是wrong/all/weak之一')
+
         questions, qids = lesson.get('questions'), set()
         if not isinstance(questions, list) or not questions:
             errors.append(p + '.questions至少需要一道可判断的题')
             questions = []
+        q_validator = _validate_question_v2 if version == 2 else _validate_question_v1
         for j, q in enumerate(questions):
-            qp = f'{p}.questions[{j}]'
-            if not isinstance(q, dict):
-                errors.append(qp + '必须是对象')
-                continue
-            qid = q.get('id')
-            if not text(qid) or (text(qid) and qid in qids):
-                errors.append(qp + '.id缺失或课内重复')
-            elif text(qid):
-                qids.add(qid)
-            if not text(q.get('prompt')):
-                errors.append(qp + '.prompt缺失')
-            options = q.get('options')
-            options_ok = text_list(options) and len(options) >= 2
-            if not options_ok or len(set(x.strip() for x in options)) != len(options):
-                errors.append(qp + '.options至少有两个不同选项')
-            correct = q.get('correct_index')
-            if type(correct) is not int or not options_ok or not 0 <= correct < len(options):
-                errors.append(qp + '.correct_index必须是选项内的整数索引')
-            if not text_list(q.get('explanations')) or not options_ok or len(q['explanations']) != len(options):
-                errors.append(qp + '.explanations必须覆盖每个选项')
+            errors.extend(q_validator(q, f'{p}.questions[{j}]', qids))
+        if 'practice_pool' in lesson:
+            pool = lesson['practice_pool']
+            if not isinstance(pool, list):
+                errors.append(p + '.practice_pool必须为数组')
+            else:
+                for j, q in enumerate(pool):
+                    errors.extend(q_validator(q, f'{p}.practice_pool[{j}]', qids))
     return errors
 
 

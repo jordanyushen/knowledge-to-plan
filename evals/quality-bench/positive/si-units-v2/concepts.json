@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "concepts": [
+    {
+      "id": "si-notation",
+      "name": "SI 符号书写规则",
+      "terms": [
+        "m/s",
+        "符号",
+        "空格"
+      ],
+      "core": true,
+      "prereq": [],
+      "evidence": [
+        "ev-nist-1"
+      ]
+    },
+    {
+      "id": "si-rate",
+      "name": "平均速率与长度换算",
+      "terms": [
+        "速率",
+        "毫米",
+        "m/s"
+      ],
+      "core": true,
+      "prereq": [
+        "si-notation"
+      ],
+      "evidence": [
+        "ev-nist-1"
+      ]
+    }
+  ]
+}

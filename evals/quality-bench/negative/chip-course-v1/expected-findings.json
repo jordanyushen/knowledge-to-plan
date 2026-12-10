@@ -1,0 +1,16 @@
+{
+  "strict": true,
+  "expected_codes": [
+    "explanation_mismatch",
+    "taught_before_tested",
+    "practice_without_answer",
+    "implausible_distractor",
+    "hype_wording",
+    "unsourced_number"
+  ],
+  "min_counts": {
+    "explanation_mismatch": 10,
+    "practice_without_answer": 14,
+    "implausible_distractor": 10
+  }
+}

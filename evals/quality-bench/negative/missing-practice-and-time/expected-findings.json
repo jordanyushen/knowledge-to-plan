@@ -1,0 +1,7 @@
+{
+  "strict": true,
+  "expected_codes": [
+    "practice_without_answer",
+    "quiz_time_mismatch"
+  ]
+}
